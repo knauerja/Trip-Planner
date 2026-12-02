@@ -244,9 +244,9 @@ form.add.packadd select{padding-right:6px;text-overflow:ellipsis}
   -webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 30" preserveAspectRatio="none"><path d="M0 15 C60 0 120 30 180 15 S300 0 360 15 V30 H0Z"/></svg>') top/100% 140% no-repeat;
           mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 30" preserveAspectRatio="none"><path d="M0 15 C60 0 120 30 180 15 S300 0 360 15 V30 H0Z"/></svg>') top/100% 140% no-repeat}
 .top .in{position:relative;z-index:1}
-.top h1{color:var(--headInk);padding-right:56px}
+.top h1{color:var(--headInk);padding-right:0;overflow-wrap:anywhere}
 .top p{color:var(--headInk);opacity:.9}
-.setup{position:relative;z-index:2;background:#ffffff2e;color:var(--headInk);border:1px solid #ffffff55;border-radius:12px;backdrop-filter:blur(6px)}
+.setup{position:relative;z-index:2;flex:none;background:#ffffff2e;color:var(--headInk);border:1px solid #ffffff55;border-radius:12px;backdrop-filter:blur(6px)}
 /* The start page: the logo next to the app's name, and no sun (the logo has its own). */
 .brandlogo{display:none;width:52px;height:52px;border-radius:14px;flex:none;box-shadow:0 6px 16px #0b4a5244}
 body.home .brandlogo{display:block}
