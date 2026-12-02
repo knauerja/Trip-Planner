@@ -234,17 +234,17 @@ function vMine(){
   if(!known)h+=householdPicker();
   if(phase==='before'){
     if(known)h+=yourTodos();
-    h+=groupNeeds();
+    h+=groupNeeds()+musicSection('before');
     if(known)h+=yourPlans()+crewSection();
     h+=houseSection();
   }else if(phase==='during'){
-    h+=houseQuick()+tonight()+todayPlans()+shopAndSpend();
+    h+=houseQuick()+tonight()+todayPlans()+shopAndSpend()+musicSection('during');
     if(known){const m=moneyCards(false);if(m)h+=sec('Money','#balances','All money')+m;h+=crewSection()}
     h+=houseSection();
   }else{
     if(known)h+=sec('Money','#balances','Who owes who')+moneyCards(true)+crewSection();
     else h+=card('<div class="m">Pick your household above to see what you owe or are owed.</div>');
-    h+=afterLinks();
+    h+=musicSection('after')+afterLinks();
   }
   return h+homeScreenTip();
 }
@@ -487,7 +487,8 @@ function vSetup(){
   let h=banner()+band('Trip setup','lav')+`<div class="mcard"><div class="m">Trip link. Anyone with it can open this trip.</div><div class="sharelink" style="margin:6px 0">${esc(tripLink())}</div><button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button></div>`;
   if(readOnly)return h+band('Households','lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
-  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><label>Shared playlist link <span class="hint">optional, starts with https://</span><input id="tPl" value="${esc(s.playlist||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
+  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
+  h+=musicForm();
   const hi=s.houseInfo||{};
   h+=band('House info','lav','Shows on everyone\'s Home tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
   h+=`<form class="box" id="hif"><div class="two"><label>Check-in<input id="hiIn" value="${esc(hi.checkin||'')}"></label><label>Checkout<input id="hiOut" value="${esc(hi.checkout||'')}"></label><label>Door code<input id="hiCode" value="${esc(hi.code||'')}"></label><label>Parking<input id="hiPark" value="${esc(hi.parking||'')}"></label><label>Wifi name<input id="hiWifi" value="${esc(hi.wifi||'')}"></label><label>Wifi password<input id="hiPw" value="${esc(hi.wifiPw||'')}"></label></div><label>Good to know <span class="hint">house rules, trash day, checkout chores</span><textarea id="hiNotes">${esc(hi.notes||'')}</textarea></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save house info</button></div></form>`;
@@ -543,7 +544,6 @@ function render(){
   const s=S.settings||{},name=s.name||'Trip Planner';$('#tripName').textContent=name;document.title=name;
   const when=fmtRange(s.start,s.end);
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
-  const pl=String(s.playlist||'');$('#plWrap').innerHTML=pl.startsWith('https://')?`<a class="playlist" href="${esc(pl)}" target="_blank" rel="noopener">Add songs to the playlist</a>`:'';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
   {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days]').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
@@ -559,7 +559,7 @@ const store={
 };
 function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else just removed that, so your change wasn\'t saved.':String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
-const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
 const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
@@ -643,8 +643,8 @@ document.addEventListener('submit',async ev=>{
     await store.put('payments',newId(),{from,to,amount:amt,date:$('#pDate').value||today(),note:$('#pNote').value.trim(),createdAt:Date.now()})}
   else if(f.id==='hpf'){const e=houseExp(),amt=parseAmt($('#hAmt').value);if(!e)return;if(!amt)return amtCheck($('#hAmt'),'1200.00');
     await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:'House',house:true,createdAt:Date.now()})}
-  else if(f.id==='tf'){const pl=$('#tPl').value.trim();if(pl&&!pl.startsWith('https://'))return alertNote('The playlist link needs to start with https://');
-    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),playlist:pl,start:$('#tStart').value,end:$('#tEnd').value})}
+  else if(f.id==='tf'){
+    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),start:$('#tStart').value,end:$('#tEnd').value})}
   else if(f.id==='planf'){const e=houseExp();if(!e)return;const n=Number($('#plParts').value)||1,dd=[...Array(n)].map((_,k)=>$('#plD'+k)?.value||'');planEdit=false;await store.put('expenses',e.id,{...strip(e),parts:n,dueDates:dd});render()}
   else if(f.id==='ideaf'){const t=$('#iTitle').value.trim(),l=$('#iLink').value.trim();if(!t)return;if(l&&!l.startsWith('https://'))return alertNote('Links need to start with https://');await store.put('ideas',newId(),{title:t,note:$('#iNote').value.trim(),link:l,by:me||'',votes:me?[me]:[],day:'',time:'',createdAt:Date.now()})}
   else if(f.classList.contains('sched')&&f.dataset.id){const x=S.ideas.find(i=>i.id===f.dataset.id);if(!x)return;schedIdea=null;await store.put('ideas',x.id,{...strip(x),day:$('#sDay').value,time:$('#sTime').value});render()}
@@ -700,7 +700,7 @@ function route(){
   scrollToToday();
 }
 function renderMissing(){
-  $('#tripName').textContent='Trip not found';$('#tripSub').textContent='';document.title='Trip not found';$('#plWrap').innerHTML='';
+  $('#tripName').textContent='Trip not found';$('#tripSub').textContent='';document.title='Trip not found';
   $('#main').innerHTML=`<p>We couldn't find a trip at this link. Check that you copied the whole link, or ask whoever sent it for a fresh copy.</p>${practice?'<p class="hint">In practice mode, trips only open in the browser they were started in.</p>':''}<a class="b" href="#">Go to your trips</a>`;
 }
 
@@ -718,7 +718,6 @@ function renderHome(){
   document.body.classList.add('home');document.title='Trip Planner';
   $('#tripName').textContent='Trip Planner';
   $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
-  $('#plWrap').innerHTML='';
   let h='';
   h+=updateNote();
   if(backend.configProblem)h+=`<div class="note warn"><b>Setup problem:</b> ${esc(backend.configProblem)}</div>`;
@@ -779,6 +778,62 @@ document.addEventListener('submit',async ev=>{
   const btn=ev.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
   try{created=await backend.createTrip(settings);remember(created,settings);renderHome();window.scrollTo(0,0)}
   catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Check your connection and try again.')}
+});
+
+/* ---------- Music ----------
+   Stored in the trip settings as
+     music: { request: 'https://… song request form', playlists: [{ name, spotify, apple }] }
+   Older trips kept a single link in settings.playlist; it's used as the song request link. */
+const safeLink=u=>{u=String(u||'').trim();return u.startsWith('https://')?u:''};
+const MUSIC_APPS=[['spotify','Spotify'],['apple','Apple Music']];
+function musicOf(){
+  const s=S.settings||{},m=s.music&&typeof s.music==='object'?s.music:{};
+  return{request:safeLink(m.request)||safeLink(s.playlist),playlists:(Array.isArray(m.playlists)?m.playlists:[]).filter(p=>p&&String(p.name||'').trim())};
+}
+const preferredApp=()=>{try{return localStorage.getItem('tp:musicapp')||''}catch(e){return''}};
+
+/** Home: the playlists (once shared) and the song request link. */
+function musicSection(phase){
+  const m=musicOf(),ready=m.playlists.filter(p=>MUSIC_APPS.some(([k])=>safeLink(p[k])));
+  // The app this device used last goes first.
+  const pref=preferredApp(),apps=[...MUSIC_APPS].sort((a,b)=>(b[0]===pref)-(a[0]===pref));
+  let inner=ready.map(p=>`<div class="row" style="padding:8px 0"><div class="t">${esc(p.name)}</div><div class="a" style="flex-wrap:wrap;justify-content:flex-end">${apps.filter(([k])=>safeLink(p[k])).map(([k,l])=>`<a class="paybtn${k===pref?' pref':''}" href="${esc(safeLink(p[k]))}" target="_blank" rel="noopener" data-act="musicapp" data-app="${k}">${l}</a>`).join('')}</div></div>`).join('');
+  if(!ready.length&&m.playlists.length&&phase!=='after')inner+=`<div class="m">Playlists: ${m.playlists.map(p=>esc(p.name)).join(', ')}. They'll show up here once they're shared.</div>`;
+  if(m.request&&phase!=='after')inner+=`<div class="bar" style="margin:${inner?'10px':'0'} 0 0"><a class="b${ready.length?' ghost':''} small" href="${esc(m.request)}" target="_blank" rel="noopener">Add songs</a><span class="hint">Suggest songs for the playlists</span></div>`;
+  return inner?sec('Music')+card(inner):'';
+}
+
+/** Trip setup: one playlist's name and links. */
+const playlistRow=(p={})=>`<div class="plrow"><input class="plName" value="${esc(p.name||'')}" aria-label="Playlist name" placeholder="Playlist name" maxlength="60"><button type="button" class="x" data-act="plrm" aria-label="Remove this playlist">×</button><input class="plSpotify" value="${esc(p.spotify||'')}" aria-label="Spotify link" placeholder="Spotify link" inputmode="url"><input class="plApple" value="${esc(p.apple||'')}" aria-label="Apple Music link" placeholder="Apple Music link" inputmode="url"></div>`;
+function musicForm(){
+  const m=musicOf();
+  return band('Music','lav','Shows on everyone\'s Home tab. Add the song request link now, and the playlist links when you\'re ready to share them.')+
+    `<form class="box" id="musicf"><label>Song request link <span class="hint">optional, like a Google Form, starts with https://</span><input id="muReq" inputmode="url" value="${esc(m.request)}"></label>
+    <div><div style="font-weight:600;font-size:14px">Playlists</div><div class="hint">Paste a link for each app you made it in. A playlist shows on Home once it has a link.</div></div>
+    <div id="plRows" style="display:grid;gap:10px">${(m.playlists.length?m.playlists:[{}]).map(playlistRow).join('')}</div>
+    <div class="bar" style="margin:0"><button type="button" class="b ghost small" data-act="pladd">+ Add a playlist</button></div>
+    <div class="bar" style="margin:0"><button class="b small" type="submit">Save music</button></div></form>`;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='musicapp'){try{localStorage.setItem('tp:musicapp',b.dataset.app)}catch(e){}}  // the link still opens
+  else if(a==='pladd'){$('#plRows').insertAdjacentHTML('beforeend',playlistRow());$('#plRows').lastElementChild.querySelector('input').focus()}
+  else if(a==='plrm'){b.closest('.plrow').remove()}
+});
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id!=='musicf')return;
+  const request=$('#muReq').value.trim();
+  if(request&&!request.startsWith('https://'))return alertNote('The song request link needs to start with https://');
+  const playlists=[];
+  for(const r of document.querySelectorAll('#plRows .plrow')){
+    const p={name:r.querySelector('.plName').value.trim(),spotify:r.querySelector('.plSpotify').value.trim(),apple:r.querySelector('.plApple').value.trim()};
+    if(!p.name&&!p.spotify&&!p.apple)continue;
+    if(!p.name)return alertNote('Give each playlist a name.');
+    for(const[k,l] of MUSIC_APPS)if(p[k]&&!p[k].startsWith('https://'))return alertNote(`The ${l} link for ${p.name} needs to start with https://`);
+    playlists.push(p);
+  }
+  await saveSettings({...S.settings,playlist:'',music:{request,playlists}});
+  alertNote('Music saved.');
 });
 
 /* ---------- Trip setup extras: edit PIN, start a new trip from this one, back up ---------- */

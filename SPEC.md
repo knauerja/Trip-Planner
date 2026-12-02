@@ -58,7 +58,13 @@ Sub-tabs: Who owes who, House, Expenses, Payments.
 - **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
-Trip name, house name, address, dates, shared playlist link (https only), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+Trip name, house name, address, dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+
+### Music
+The organizer collects song suggestions (for example with a Google Form), builds the playlists, and shares them shortly before the trip. Many groups use more than one music app.
+- **Trip setup → Music:** a song request link, and any number of playlists ("Travel," "Beach," "Chilling at the house," "Party"), each with a Spotify link and an Apple Music link. Links are optional until the playlist is ready to share.
+- **Home → Music:** each playlist that has at least one link, with a button per app. The app a device tapped last is listed first. Playlists without links yet are named with "They'll show up here once they're shared." Before and during the trip, an "Add songs" button opens the song request link.
+- (Earlier versions had one playlist link as a button at the top of every screen. A trip that still has only that link shows it as the song request link.)
 
 ## Welcome questionnaire
 Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"). Steps:
@@ -95,7 +101,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
 
 ## Data (one trip = everything below scoped to that trip)
-- trip: name, house name, address, start, end, playlist URL, packing categories (ordered), house info, edit PIN hash (optional)
+- trip: name, house name, address, start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles
 - dinners: date, makers, meal, drink
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
@@ -109,7 +115,7 @@ Changes from one person should show up for others within a few seconds (realtime
 
 ## Security and privacy
 - Treat everything people type as text, never HTML.
-- Links (playlist, ideas) only if they start with `https://`.
+- Links (song request, playlists, ideas) only if they start with `https://`.
 - The door code and wifi password are visible to anyone with the trip link. Say so next to those fields. If an edit PIN is on, hide house info until the PIN is entered.
 - No analytics, ads or tracking.
 - Rate-limit trip creation.
