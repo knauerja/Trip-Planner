@@ -11,3 +11,8 @@
 # Backups you download from the app
 *.csv
 trip-*.json
+
+# Spreadsheets with real trip details
+*.xlsx
+*.xls
+*.numbers

@@ -1,0 +1,56 @@
+# Publishes the website every time code is pushed to main.
+#
+# 1. Runs the tests. If any fail, nothing is published and the live site stays as it was.
+# 2. Replaces __VERSION__ in the page's file links with this release's number, so
+#    phones always load a matching set of files instead of a mix of old and new.
+# 3. Publishes to GitHub Pages.
+#
+# For this to work, GitHub Pages must be set to deploy from "GitHub Actions"
+# (repository Settings > Pages > Source).
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the tests (a failure stops the release)
+        run: node tests/run.mjs
+
+      - name: Stamp file links with this release number
+        run: |
+          v="${GITHUB_SHA::8}"
+          sed -i "s/__VERSION__/$v/g" index.html js/app.js js/store.js
+          if grep -q "__VERSION__" index.html js/app.js js/store.js; then echo "Stamping missed something"; exit 1; fi
+          echo "Release $v"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

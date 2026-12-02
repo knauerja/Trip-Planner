@@ -15,6 +15,7 @@ import pathlib
 import re
 import secrets
 import sys
+import threading
 import urllib.error
 import urllib.request
 
@@ -115,7 +116,33 @@ check('Unknown record types are refused', r == {'error': 'bad_input'}, (s, r))
 s, r = rpc('put_doc', p_secret=secret, p_collection='food', p_id='f2', p_data={'x': 'y' * 30000})
 check('Oversized records are refused', r == {'error': 'bad_input'}, (s, r))
 
-# 6. Edit PIN.
+# 6. Saving one field, and claims made at the same moment.
+s, r = rpc('patch_doc', p_secret=secrets.token_urlsafe(16), p_collection='food', p_id='f1', p_patch={'item': 'x'})
+check('Can\'t change a field in a made-up trip', r == {'error': 'not_found'}, (s, r))
+s, r = rpc('put_doc', p_secret=secret, p_collection='food', p_id='f1', p_data={'item': 'Bagels', 'where': 'Store'})
+s, r = rpc('patch_doc', p_secret=secret, p_collection='food', p_id='f1', p_patch={'where': 'Costco'})
+s2, r2 = rpc('get_trip', p_secret=secret)
+f1 = next((d['d'] for d in (r2 or {}).get('docs', []) if d['c'] == 'food' and d['i'] == 'f1'), {})
+check('Changing one field keeps the others', 'version' in (r or {}) and f1 == {'item': 'Bagels', 'where': 'Costco'}, (r, f1))
+s, r = rpc('patch_doc', p_secret=secret, p_collection='food', p_id='nope', p_patch={'item': 'x'})
+check('Changing a deleted record says it\'s gone', r == {'error': 'gone'}, (s, r))
+s, r = rpc('toggle_in_list', p_secret=secret, p_collection='food', p_id='f1', p_field='item', p_value='h1', p_add=True)
+check('Claims only work on who/votes lists', r == {'error': 'bad_input'}, (s, r))
+rpc('put_doc', p_secret=secret, p_collection='items', p_id='i1', p_data={'item': 'Cooler', 'who': [], 'got': False})
+households = ['h%d' % n for n in range(6)]
+threads = [threading.Thread(target=rpc, kwargs=dict(fn='toggle_in_list', p_secret=secret, p_collection='items',
+           p_id='i1', p_field='who', p_value=h, p_add=True)) for h in households]
+for t in threads: t.start()
+for t in threads: t.join()
+s, r = rpc('get_trip', p_secret=secret)
+who = next((d['d'] for d in r['docs'] if d['c'] == 'items' and d['i'] == 'i1'), {}).get('who', [])
+check('Six households claiming at the same moment all count', sorted(who) == households, who)
+rpc('toggle_in_list', p_secret=secret, p_collection='items', p_id='i1', p_field='who', p_value='h3', p_add=False)
+s, r = rpc('get_trip', p_secret=secret)
+item = next((d['d'] for d in r['docs'] if d['c'] == 'items' and d['i'] == 'i1'), {})
+check('"Never mind" removes just that household', item.get('who') == ['h0', 'h1', 'h2', 'h4', 'h5'] or sorted(item.get('who', [])) == ['h0', 'h1', 'h2', 'h4', 'h5'], item)
+
+# 7. Edit PIN.
 pin = '%06d' % secrets.randbelow(10**6)
 s, r = rpc('set_pin', p_secret=secret, p_current='', p_new=pin)
 check('Can turn on an edit PIN', r == {'ok': True}, (s, r))
@@ -123,6 +150,10 @@ s, r = rpc('put_doc', p_secret=secret, p_collection='food', p_id='f3', p_data={'
 check('Without the PIN, saving is refused', r == {'error': 'pin_missing'}, (s, r))
 s, r = rpc('delete_doc', p_secret=secret, p_collection='food', p_id='f1')
 check('Without the PIN, deleting is refused', r == {'error': 'pin_missing'}, (s, r))
+s, r = rpc('patch_doc', p_secret=secret, p_collection='food', p_id='f1', p_patch={'item': 'x'})
+check('Without the PIN, changing a field is refused', r == {'error': 'pin_missing'}, (s, r))
+s, r = rpc('toggle_in_list', p_secret=secret, p_collection='items', p_id='i1', p_field='who', p_value='h9', p_add=True)
+check('Without the PIN, claiming is refused', r == {'error': 'pin_missing'}, (s, r))
 s, r = rpc('get_trip', p_secret=secret)
 st = next((d['d'] for d in (r or {}).get('docs', []) if d['c'] == 'settings'), {})
 check('Without the PIN, house info and address are hidden', 'houseInfo' not in st and 'address' not in st and st.get('name'), st)

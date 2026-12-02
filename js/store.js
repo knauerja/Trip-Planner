@@ -17,8 +17,8 @@
 // Two kinds of storage:
 //   "cloud"    the shared Supabase database (when config.js is filled in)
 //   "practice" this browser only (when config.js is blank)
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
-import { keyProblem } from './keycheck.js';
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=__VERSION__';
+import { keyProblem } from './keycheck.js?v=__VERSION__';
 
 export const COLLECTIONS = ['settings', 'expenses', 'payments', 'dinners', 'items',
   'travel', 'food', 'ideas', 'profiles'];
@@ -67,6 +67,52 @@ async function rpc(fn, args) {
   }
   const text = await res.text();
   return text ? JSON.parse(text) : null;
+}
+
+/** Fields whose value changed between two versions of a record. */
+function changedFields(before, after) {
+  return Object.keys(after).filter(k => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+}
+
+/**
+ * If the only change is one household added to or removed from a "who" or
+ * "votes" list, describe it so the database can apply just that.
+ */
+function listToggle(collection, before, after, fields) {
+  const field = { items: 'who', ideas: 'votes' }[collection];
+  if (fields.length !== 1 || fields[0] !== field) return null;
+  const was = Array.isArray(before[field]) ? before[field] : [];
+  const now = Array.isArray(after[field]) ? after[field] : [];
+  const added = now.filter(v => !was.includes(v)), removed = was.filter(v => !now.includes(v));
+  if (added.length + removed.length !== 1) return null;
+  return { field, value: added[0] || removed[0], add: added.length === 1 };
+}
+
+let canPatch = true; // false if the database hasn't been updated with patch_doc yet
+
+/**
+ * Save one record, sending as little as possible so people editing at the
+ * same moment don't undo each other:
+ *   - a new record is saved whole (put_doc)
+ *   - a claim or +1 adds or removes one household (toggle_in_list)
+ *   - anything else sends only the fields that changed (patch_doc)
+ */
+async function saveCloud(me, collection, id, before, data) {
+  const base = { p_secret: me.secret, p_collection: collection, p_id: id, p_pin: me.pin || null };
+  if (before && canPatch) {
+    const fields = changedFields(before, data);
+    if (!fields.length) return null;
+    try {
+      const t = listToggle(collection, before, data, fields);
+      if (t) return await rpc('toggle_in_list', { ...base, p_field: t.field, p_value: t.value, p_add: t.add });
+      return await rpc('patch_doc', { ...base, p_patch: Object.fromEntries(fields.map(k => [k, data[k]])) });
+    } catch (e) {
+      // Older database without the new functions: fall back to saving the whole record.
+      if (!/patch_doc|toggle_in_list|PGRST202|http_404/.test(e.message)) throw e;
+      canPatch = false;
+    }
+  }
+  return rpc('put_doc', { ...base, p_data: data });
 }
 
 function emit() {
@@ -129,13 +175,15 @@ const cloud = {
   async put(collection, id, data) {
     if (!cur) throw fail('no_trip');
     const me = cur;
+    const docId = collection === 'settings' ? 'settings' : id;
+    const key = collection + '/' + docId;
+    const before = me.docs.get(key);
     // Show the change right away, then save it.
     me.seq++;
-    me.docs.set(collection + '/' + (collection === 'settings' ? 'settings' : id), data);
+    me.docs.set(key, data);
     emit();
     try {
-      const res = await rpc('put_doc', { p_secret: me.secret, p_collection: collection,
-        p_id: collection === 'settings' ? 'settings' : id, p_data: data, p_pin: me.pin || null });
+      const res = await saveCloud(me, collection, docId, before, data);
       if (res && res.error) throw fail(res.error);
     } catch (e) {
       me.version = 0; // reload everything from the database

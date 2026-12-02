@@ -15,7 +15,7 @@ A free, open source planner for a group vacation in a shared rental house: meals
 | Meals | Who's making dinner each night, plus breakfast, lunch and snack lists |
 | Plans | Suggest things to do, +1 the good ones, and put them on a day |
 | Packing | Who's bringing what, by category |
-| Groceries | A shared store list and a bulk-buy list |
+| Groceries | One shared grocery checklist |
 | Travel | Who's driving or flying, and when everyone gets in |
 | Money | Expenses, payments, who owes who, and the house payment plan |
 | Trip setup | Dates, house info, households, edit PIN, copy a trip, backups |
@@ -82,7 +82,7 @@ It's plain HTML, CSS and JavaScript with no build step and no dependencies.
 | `js/money.js` | All the money math |
 | `js/store.js` | Saving and loading (Supabase, or practice mode) |
 | `config.js` | Your Supabase address and public key |
-| `supabase/setup.sql` | The database: tables, locks and the five functions the page can call |
+| `supabase/setup.sql` | The database: tables, locks and the functions the page can call |
 | `tests/` | Automated tests |
 | `SPEC.md` | What the app should do |
 | `reference.html` | The original prototype |

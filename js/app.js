@@ -1,8 +1,10 @@
 // Trip Planner: the screens and what happens when you tap things.
 // Ported from the claude.ai prototype (reference.html).
 // Money math lives in money.js. Saving and loading lives in store.js.
-import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js';
-import * as backend from './store.js';
+// The ?v=__VERSION__ on imports is replaced with the release number when GitHub
+// publishes the site (.github/workflows/deploy.yml), so phones never mix old and new files.
+import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js?v=__VERSION__';
+import * as backend from './store.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -97,12 +99,11 @@ function vMine(){
   if(allNights.length)h+=`<p class="hint">Everyone pitches in on ${allNights.map(fmtDay).join(', ')}.</p>`;
   // Bringing
   h+=`<div class="sec"><h2>Bringing</h2><a href="#packing">Packing list</a></div>`;
-  const pk=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated),bk=S.items.filter(x=>isBulk(x)&&whoArr(x).includes(me)).sort(byCreated);
+  const pk=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated);
   const allItems=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes('all')).map(x=>x.item);
-  const unclaimed=S.items.filter(x=>(x.kind!=='grocery'||isBulk(x))&&!whoArr(x).length&&!x.got).length;
+  const unclaimed=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).length;
   if(pk.length)h+=`<div class="mcard"><div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${pk.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div></div>`;
-  if(bk.length){h+=`<div class="mcard"><div class="m">Bulk buys you're picking up</div>`;for(const x of bk)h+=`<label class="chk${x.got?' got':''}" style="border:0;padding:4px 0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''}><span>${esc(x.item)}</span></label>`;h+='</div>'}
-  if(!pk.length&&!bk.length)h+='<div class="mcard"><div class="m">You haven\'t claimed anything yet.</div></div>';
+  if(!pk.length)h+='<div class="mcard"><div class="m">You haven\'t claimed anything yet.</div></div>';
   if(allItems.length)h+=`<p class="hint">Everyone brings their own: ${allItems.map(esc).join(', ')}.</p>`;
   if(unclaimed)h+=`<p class="hint"><b class="neg">${unclaimed}</b> thing${unclaimed===1?'':'s'} still need${unclaimed===1?'s':''} someone. <a href="#packing">Take a look</a></p>`;
   // Travel
@@ -201,22 +202,14 @@ function vPacking(){
     if(!items.length&&cats.length>1)h+=`<div class="bar"><button class="b ghost small" data-act="rmcat" data-g="${esc(tab)}">Remove the ${esc(tab)} category</button></div>`}
   return h;
 }
-let groTab='store';try{groTab=localStorage.getItem('groTab')||'store'}catch(e){}
-const isBulk=x=>x.group==='Bulk buys';
 function vGroceries(){
-  let h=banner();const all=S.items.filter(x=>x.kind==='grocery').sort(byCreated);
-  const store=all.filter(x=>!isBulk(x)),bulk=all.filter(isBulk),tab=groTab==='bulk'?'bulk':'store';
-  const bulkOpen=bulk.filter(x=>!whoArr(x).length&&!x.got).length;
-  h+=`<div class="ptabs gt" role="tablist" aria-label="Grocery lists"><button role="tab" aria-selected="${tab==='store'}" class="${tab==='store'?'on':''}" data-act="gtab" data-g="store">At the store${store.filter(x=>!x.got).length?` <span class="cnt n">${store.filter(x=>!x.got).length}</span>`:''}</button><button role="tab" aria-selected="${tab==='bulk'}" class="${tab==='bulk'?'on':''}" data-act="gtab" data-g="bulk">Bulk buys${bulkOpen?` <span class="cnt">${bulkOpen}</span>`:''}</button></div>`;
-  const list=tab==='bulk'?bulk:store,left=list.filter(x=>!x.got).length;
-  if(tab==='bulk'){h+=band('Bulk buys','pnk','Big-box stuff to pick up before the trip, like a Costco run. Claim what you\'ll buy and bring.');h+=meBar()}
-  else h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'One shared list for the store once you\'re there.');
-  for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)]){const w=whoArr(x),mine=me&&w.includes(me);
-    const claim=tab!=='bulk'||readOnly||x.got?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll get it</button>`;
-    h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="${tab==='bulk'?'Bought':'Got it'}: ${esc(x.item)}"><span>${esc(x.item)}${tab==='bulk'?`<span class="chips">${w.length?w.map(chipOf).join(''):x.got?'':'<span class="need">Nobody yet</span>'}</span>`:''}</span></label><div class="a">${claim}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
-  if(!list.length)h+=`<p class="empty">${tab==='bulk'?'No bulk buys yet.':'No groceries yet.'}</p>`;
-  if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New ${tab==='bulk'?'bulk buy':'grocery item'}" placeholder="${tab==='bulk'?'Add a bulk buy':'Add a grocery item'}" required><input type="hidden" name="group" value="${tab==='bulk'?'Bulk buys':''}"><button class="b small" type="submit">Add</button></form>`;
-  if(list.some(x=>x.got)&&!readOnly)h+=`<div class="bar"><button class="b ghost small" data-act="cleargot" data-g="${tab}">Clear checked items</button></div>`;
+  let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
+  h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'One shared list for the store.');
+  for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)])
+    h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`;
+  if(!list.length)h+='<p class="empty">No groceries yet.</p>';
+  if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New grocery item" placeholder="Add a grocery item" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
+  if(list.some(x=>x.got)&&!readOnly)h+='<div class="bar"><button class="b ghost small" data-act="cleargot">Clear checked items</button></div>';
   return h;
 }
 
@@ -364,7 +357,7 @@ function renderQ(){
   if(s==='travel')b=`<h2>How are you getting there?</h2><p class="lead">So everyone knows when to expect you.</p><div class="pick"><button data-act="qmode" data-m="drive" class="${Q.mode==='drive'?'on':''}">Driving</button><button data-act="qmode" data-m="fly" class="${Q.mode==='fly'?'on':''}">Flying</button></div><div class="grid">${Q.mode==='drive'?`<label>Driving from<input id="qFrom" value="${esc(Q.from)}" placeholder="Cincinnati"></label>`:''}<div class="two"><label>${Q.mode==='fly'?'Landing':'Getting in'}<input id="qADate" type="date" value="${esc(Q.aDate)}"></label><label>Around what time?<input id="qATime" type="time" value="${esc(Q.aTime)}"></label><label>${Q.mode==='fly'?'Flying out':'Heading home'}<input id="qLDate" type="date" value="${esc(Q.lDate)}"></label><label>Time<input id="qLTime" type="time" value="${esc(Q.lTime)}"></label></div><label>Anything else? <span class="hint">optional</span><input id="qNote" value="${esc(Q.note)}" placeholder="Room for a cooler, stopping for groceries"></label></div>`;
   if(s==='dinner'){const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef);
     b=`<h2>Want to make a dinner?</h2><p class="lead">${open.length?'These nights still need makers. Pick one, or skip this.':'Every night already has makers. Nice. Skip ahead.'}</p><div class="pick">${open.map(d=>`<button data-act="qnight" data-d="${d}" class="${Q.nights.includes(d)?'on':''}">${fmtDay(d)}</button>`).join('')}</div>${open.length?`<label>What might you make? <span class="hint">optional</span><input id="qMeal" value="${esc(Q.meal)}" placeholder="Tacos, pasta, grill night"></label>`:''}`}
-  if(s==='items'){const items=S.items.filter(x=>(x.kind!=='grocery'||x.group==='Bulk buys')&&!whoArr(x).length&&!x.got);const groups=grouped(items.map(x=>x.kind==='grocery'?{...x,group:'Bulk buys'}:x));
+  if(s==='items'){const items=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length);const groups=grouped(items);
     b=`<h2>What can you bring?</h2><p class="lead">${items.length?'Nobody has claimed these yet. Tap anything you can cover.':'Everything is already claimed. You can add more later under Packing.'}</p>${groups.map(([g,its])=>`<div class="gh">${esc(g)}</div><div class="pick">${its.map(x=>`<button data-act="qclaim" data-id="${esc(x.id)}" class="${Q.claims.includes(x.id)?'on':''}">${esc(x.item)}</button>`).join('')}</div>`).join('')}`}
   if(s==='pay')b=`<h2>How do you like to get paid?</h2><p class="lead">When someone owes you, they'll get a button that opens the app with the amount filled in. Add any you use.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="qp_${k}" value="${esc(Q.pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div>`;
   if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can +1 them. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}" placeholder="${['Sunset boat tour','Mini golf night','Farmers market'][i]}">`).join('')}</div>`;
@@ -406,7 +399,7 @@ const store={
   async put(col,id,data){if(readOnly)return;try{await backend.put(col,id,data)}catch(e){fail(e)}},
   async del(col,id){if(readOnly)return;try{await backend.del(col,id)}catch(e){fail(e)}}
 };
-function fail(e){console.error(e);alertNote(String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
+function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else just removed that, so your change wasn\'t saved.':String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
 const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
@@ -438,8 +431,7 @@ document.addEventListener('click',async ev=>{
     const w=whoArr(x);await store.put('items',x.id,{...strip(x),who:w.includes(me)?w.filter(i=>i!==me):[...w,me]})}
   else if(a==='got'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('items',x.id,{...strip(x),got:b.checked})}
   else if(a==='mtab'){mealTab=b.dataset.m;try{localStorage.setItem('mealTab',mealTab)}catch(e){}render()}
-  else if(a==='cleargot'){const key='cleargot';if(armed!==key){armed=key;b.textContent='Tap again to clear checked items';return}armed=null;for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got&&(b.dataset.g==='bulk')===isBulk(x)))await store.del('items',x.id)}
-  else if(a==='gtab'){groTab=b.dataset.g;try{localStorage.setItem('groTab',groTab)}catch(e){}render()}
+  else if(a==='cleargot'){const key='cleargot';if(armed!==key){armed=key;b.textContent='Tap again to clear checked items';return}armed=null;for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got))await store.del('items',x.id)}
   else if(a==='editplan'){planEdit=true;render()}
   else if(a==='cancelplan'){planEdit=false;render()}
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
@@ -652,7 +644,7 @@ function tripCsv(){
   for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
   for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'+1s: '+voteArr(x).length:''])]);
   for(const x of [...S.items].sort(byCreated))
-    rows.push([x.kind==='grocery'?(isBulk(x)?'Bulk buy':'Grocery'):'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([x.kind!=='grocery'?x.group:'',x.got?'Done':''])]);
+    rows.push([x.kind==='grocery'?'Grocery':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([x.kind!=='grocery'?x.group:'',x.got?'Done':''])]);
   for(const a of S.travel)
     rows.push(['Travel',a.arriveDate||'',a.mode==='fly'?'Flying':'Driving',nameOf(a.id),'',join([a.from?'From '+a.from:'',a.arriveTime?'Arrives '+fmtTime(a.arriveTime):'',a.departDate?'Leaves '+a.departDate+(a.departTime?' '+fmtTime(a.departTime):''):'',a.note])]);
   return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';

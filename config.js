@@ -2,8 +2,8 @@
 //
 // Leave both blank to run in practice mode (trips saved only in your browser).
 //
-// Both values below are SAFE TO PUBLISH. The database only answers the five
-// trip functions, and each one needs a trip's secret link. See supabase/setup.sql.
+// Both values below are SAFE TO PUBLISH. The database only answers the trip
+// functions, and each one needs a trip's secret link. See supabase/setup.sql.
 //
 // Use the PUBLISHABLE key (starts with sb_publishable_). NEVER put the
 // "secret" key (sb_secret_...) or the old "service_role" key here. The app

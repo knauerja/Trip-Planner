@@ -8,7 +8,7 @@
 -- HOW TRIPS STAY PRIVATE
 -- * The tables are locked. The public key the web page uses cannot read,
 --   list or change them directly, at all.
--- * The page can only call the five functions at the bottom of this file.
+-- * The page can only call the seven functions at the bottom of this file.
 --   Every one of them (except create_trip) needs the trip's secret, and
 --   none of them lists trips. Without the link, there is nothing to find.
 -- * The database stores only a fingerprint (SHA-256 hash) of each secret,
@@ -110,7 +110,7 @@ $$;
 
 revoke all on all functions in schema tp_private from public, anon, authenticated;
 
--- ---------- The five functions the web page can call ----------
+-- ---------- The seven functions the web page can call ----------
 
 -- Start a trip. Returns {"secret": "..."} or {"error": "..."}.
 -- p_docs (optional) is a list of {c, i, d} records to start with, used by
@@ -227,6 +227,70 @@ begin
   return jsonb_build_object('version', ver);
 end $$;
 
+-- Change some fields of one record and leave the rest alone. Two people
+-- editing different parts of the same thing (say, one checks off a grocery
+-- item while another fixes its name) no longer undo each other.
+-- Returns {"version": n} or {"error": "..."}; "gone" means someone deleted it.
+create or replace function public.patch_doc(p_secret text, p_collection text, p_id text, p_patch jsonb, p_pin text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  tid uuid := tp_private.trip_id(p_secret);
+  pin text;
+  old_data jsonb;
+  new_data jsonb;
+  ver bigint;
+begin
+  if tid is null then return jsonb_build_object('error', 'not_found'); end if;
+  pin := tp_private.pin_check(tid, p_pin);
+  if pin not in ('none', 'ok') then return jsonb_build_object('error', 'pin_' || pin); end if;
+  if jsonb_typeof(p_patch) is distinct from 'object' then return jsonb_build_object('error', 'bad_input'); end if;
+  select data into old_data from public.docs
+   where trip_id = tid and collection = p_collection and id = p_id for update;
+  if not found then return jsonb_build_object('error', 'gone'); end if;
+  new_data := old_data || p_patch;
+  if not tp_private.valid_doc(p_collection, p_id, new_data) then
+    return jsonb_build_object('error', 'bad_input');
+  end if;
+  update public.docs set data = new_data, updated_at = now()
+   where trip_id = tid and collection = p_collection and id = p_id;
+  update public.trips set version = version + 1, updated_at = now() where id = tid returning version into ver;
+  return jsonb_build_object('version', ver);
+end $$;
+
+-- Add or remove one household in a list: who's bringing a packing item
+-- (items.who) or who gave an idea a +1 (ideas.votes). Done inside the
+-- database, so two people tapping at the same moment both count.
+-- Returns {"version": n} or {"error": "..."}.
+create or replace function public.toggle_in_list(p_secret text, p_collection text, p_id text, p_field text, p_value text, p_add boolean, p_pin text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  tid uuid := tp_private.trip_id(p_secret);
+  pin text;
+  old_data jsonb;
+  list jsonb;
+  ver bigint;
+begin
+  if tid is null then return jsonb_build_object('error', 'not_found'); end if;
+  pin := tp_private.pin_check(tid, p_pin);
+  if pin not in ('none', 'ok') then return jsonb_build_object('error', 'pin_' || pin); end if;
+  if not ((p_collection = 'items' and p_field = 'who') or (p_collection = 'ideas' and p_field = 'votes'))
+     or p_value is null or p_value !~ '^[A-Za-z0-9_-]{1,64}$' or p_add is null then
+    return jsonb_build_object('error', 'bad_input');
+  end if;
+  select data into old_data from public.docs
+   where trip_id = tid and collection = p_collection and id = p_id for update;
+  if not found then return jsonb_build_object('error', 'gone'); end if;
+  list := case when jsonb_typeof(old_data -> p_field) = 'array' then old_data -> p_field else '[]'::jsonb end;
+  select coalesce(jsonb_agg(x.e order by x.n), '[]'::jsonb) into list
+    from jsonb_array_elements(list) with ordinality as x(e, n)
+   where x.e <> to_jsonb(p_value);
+  if p_add then list := list || jsonb_build_array(p_value); end if;
+  update public.docs set data = jsonb_set(old_data, array[p_field], list), updated_at = now()
+   where trip_id = tid and collection = p_collection and id = p_id;
+  update public.trips set version = version + 1, updated_at = now() where id = tid returning version into ver;
+  return jsonb_build_object('version', ver);
+end $$;
+
 -- Turn the edit PIN on, change it, or turn it off (p_new empty).
 -- If a PIN is already set, the current one is needed. Returns {"ok": true} or {"error": "..."}.
 create or replace function public.set_pin(p_secret text, p_current text, p_new text)
@@ -249,14 +313,18 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- Only these five can be called with the public key.
+-- Only these seven can be called with the public key.
 revoke all on function public.create_trip(jsonb, jsonb)                 from public, anon, authenticated;
 revoke all on function public.get_trip(text, bigint, text)              from public, anon, authenticated;
 revoke all on function public.put_doc(text, text, text, jsonb, text)    from public, anon, authenticated;
 revoke all on function public.delete_doc(text, text, text, text)        from public, anon, authenticated;
 revoke all on function public.set_pin(text, text, text)                 from public, anon, authenticated;
+revoke all on function public.patch_doc(text, text, text, jsonb, text)  from public, anon, authenticated;
+revoke all on function public.toggle_in_list(text, text, text, text, text, boolean, text) from public, anon, authenticated;
 grant execute on function public.create_trip(jsonb, jsonb)              to anon, authenticated;
 grant execute on function public.get_trip(text, bigint, text)           to anon, authenticated;
 grant execute on function public.put_doc(text, text, text, jsonb, text) to anon, authenticated;
 grant execute on function public.delete_doc(text, text, text, text)     to anon, authenticated;
 grant execute on function public.set_pin(text, text, text)              to anon, authenticated;
+grant execute on function public.patch_doc(text, text, text, jsonb, text) to anon, authenticated;
+grant execute on function public.toggle_in_list(text, text, text, text, text, boolean, text) to anon, authenticated;

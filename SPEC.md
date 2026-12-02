@@ -28,7 +28,7 @@ A free, open source web app for planning a group vacation in a shared rental hou
 One page per household with everything that's theirs:
 - **Money:** next house installment owed ("First half, $1,226.22 to Ellen & Jason, due Mon 2/1"), other money owed, money coming to them. Each with pay buttons and "Mark as paid."
 - **Cooking:** their dinner nights, with headcount ("for about 12 adults and 7 kids") and every household's food needs.
-- **Bringing:** items they claimed, bulk buys they're picking up (with checkboxes), "everyone brings their own" items, and a count of unclaimed items.
+- **Bringing:** items they claimed, "everyone brings their own" items, and a count of unclaimed items.
 - **Getting there:** their travel summary.
 - **Your crew:** adults, kids, kids' ages, food needs, payment handles. Editable.
 - **House info:** check-in/out, address, door code, wifi and password (with Copy buttons), parking, notes.
@@ -50,9 +50,7 @@ Sub-tabs: Itinerary, Ideas.
 - Each tab shows a count of unclaimed items.
 
 ### 5. Groceries
-Sub-tabs: At the store, Bulk buys.
-- **At the store:** one plain checklist, checked items drop to the bottom, "Clear checked items."
-- **Bulk buys:** big-box items bought before the trip (a Costco run). Claim "I'll get it," then check off once bought.
+One plain checklist, checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
 
 ### 6. Travel
 - Each household: Driving or Flying. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival.
@@ -73,7 +71,7 @@ Opens the first time someone visits a trip on a device (bottom sheet, progress b
 2. Who's coming: adults, kids, kids' ages, food needs.
 3. Getting there: driving or flying, times, note.
 4. Make a dinner: pick from nights with no makers, optional meal idea.
-5. What can you bring: tap unclaimed packing items and bulk buys.
+5. What can you bring: tap unclaimed packing items.
 6. Ideas for things to do: up to three.
 7. How do you like to get paid: Venmo, Cash App, PayPal, Zelle, Apple Cash.
 
@@ -107,7 +105,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - dinners: date, makers, meal, drink
 - food ideas: meal type (breakfast/lunch/snack), item, who/where
 - ideas: title, note, link, suggested by, votes (household ids), day, time
-- items: kind (packing or grocery), category (packing category, or "Bulk buys" for groceries), name, claimed by (list), checked
+- items: kind (packing or grocery), category (packing category; blank for groceries), name, claimed by (list), checked
 - travel: household, mode, from, arrive date/time, depart date/time, note
 - expenses: item, amount, paid by, date, shares map, is house, installments, due dates
 - payments: from, to, amount, date, note, is house
