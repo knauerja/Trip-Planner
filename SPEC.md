@@ -46,10 +46,10 @@ One card per day, from check-in to checkout, in the order the day happens. (Dinn
 
 ### 3. Packing
 Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlier versions had a tab per category; they were folded into one list with headings so people don't tap through tabs to find what still needs someone.) The household picker only shows here when this device hasn't picked a household yet; otherwise it's changed from Home ("Not you?").
-- **Everyone's list:** every shared item on one page, under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" adds others (Beach stuff, Kid stuff), and empty categories can be removed. Each heading shows a count of unclaimed items.
-  - A "Needs someone" filter shows only unclaimed items, across all categories. It's hidden when everything has someone. Home's links to the packing list open this view with the filter on.
+- **Everyone's list:** an "Add an item" box at the top (name, category, Add, on one row), then one row of filter buttons, then the shared items under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" (at the end of the filter row) adds others (Beach stuff, Kid stuff), and empty categories can be removed. Each heading and category filter shows a count of unclaimed items.
+  - Filters: **All** (the default), **Needs someone** (only unclaimed items, across all categories; shown only when something needs someone), and one per category. On phones the row scrolls sideways. Home's links to the packing list open this view on Needs someone.
   - Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
-  - New items are added with a name and a category picker (it remembers the last category used).
+  - The category picker follows the category filter, or else remembers the last category used.
 - **Our packing** (shown once a household is picked on this device): one checklist of everything that household is taking, with a "packed" checkbox on each item and "3 of 12 packed" at the top.
   - **For the group:** shared items the household signed up for, plus "everyone brings their own" items. Packed checkmarks are saved per household, so partners on different phones see the same progress and other households don't see them.
   - **Just for us:** items only that household needs (a pack'n'play, a baby monitor). Other households never see them in the app, in counts, or in their backups. They're stored with the trip like everything else, so they keep things out of everyone's way but aren't a place for secrets.

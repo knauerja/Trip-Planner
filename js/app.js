@@ -348,9 +348,10 @@ function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings
   S.items.forEach(x=>{if(isShared(x)){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
 /* Packing has two views:
    - Our packing: this household's checklist (see "Our packing" below).
-   - Everyone's list: every shared item on one page, under category headings, with a
-     "Needs someone" filter. New items are added with a category picker. */
-let packView='ours',packNeeds=false;try{packView=localStorage.getItem('tp:packView')||'ours'}catch(e){}
+   - Everyone's list: an Add box at the top, then one row of filters (All, Needs someone,
+     each category) and the items under category headings. */
+let packView='ours',packFilter='all';  // packFilter: 'all', 'needs', or a category name
+try{packView=localStorage.getItem('tp:packView')||'ours'}catch(e){}
 let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}  // the category new items go into
 let addingCat=false,pendingEditArr=null;
 function vPacking(){
@@ -365,30 +366,35 @@ function vPacking(){
 }
 function everyonesList(){
   const list=S.items.filter(isShared).sort(byCreated),cats=packCats();
-  const open=list.filter(x=>!whoArr(x).length).length,inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g);
+  const inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g),openIn=g=>inCat(g).filter(x=>!whoArr(x).length).length;
+  const open=list.filter(x=>!whoArr(x).length).length;
+  // One row of filters: All, Needs someone (only when something does), then each category.
+  const filters=[['all','All',0],...(open?[['needs','Needs someone',open]]:[]),...cats.map(g=>[g,g,openIn(g)])];
+  if(!filters.some(([k])=>k===packFilter))packFilter='all';
   let h=band('Everyone\'s list','blu',open?`${open} ${plural(open,'item')} still ${plural(open,'needs','need')} someone. Tap "I'll bring it" to claim.`:'Everything has someone bringing it.');
-  if(!open)packNeeds=false;  // nothing to filter for, so no filter
-  if(open)h+=`<div class="seg listswitch" role="group" aria-label="Show"><button data-act="packneeds" data-v="0" class="${packNeeds?'':'on'}" aria-pressed="${!packNeeds}">Everything</button><button data-act="packneeds" data-v="1" class="${packNeeds?'on':''}" aria-pressed="${packNeeds}">Needs someone${open?` <span class="cnt">${open}</span>`:''}</button></div>`;
-  for(const g of cats){
-    const all=inCat(g),items=packNeeds?all.filter(x=>!whoArr(x).length):all,n=all.filter(x=>!whoArr(x).length).length;
-    if(packNeeds&&!items.length)continue;
+  if(!readOnly){
+    // Add an item at the top. The category picker follows the filter, or the last category used.
+    const addTo=cats.includes(packFilter)?packFilter:cats.includes(packTab)?packTab:cats[0];
+    h+=`<form class="add packadd" data-kind="packing"><input name="item" aria-label="New item" placeholder="Add an item" required><select name="group" id="packCat" class="g" aria-label="Category">${cats.map(g=>`<option ${g===addTo?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="b small" type="submit">Add</button></form>`;
+  }
+  h+=`<div class="chiprow" role="tablist" aria-label="Show">${filters.map(([k,l,n])=>`<button role="tab" aria-selected="${k===packFilter}" class="chipf${k===packFilter?' on':''}" data-act="packfilter" data-v="${esc(k)}">${esc(l)}${n?` <span class="cnt">${n}</span>`:''}</button>`).join('')}${readOnly?'':'<button class="chipf newcat" data-act="newcat">+ New category</button>'}</div>`;
+  if(addingCat&&!readOnly)h+=`<form class="add" id="catf" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="catName" aria-label="New category name" placeholder="New category name" required><button class="b small" type="submit">Add category</button><button type="button" class="b ghost small" data-act="cancelcat">Cancel</button></form>`;
+  const showCats=packFilter==='all'||packFilter==='needs'?cats:[packFilter];
+  for(const g of showCats){
+    const all=inCat(g),items=packFilter==='needs'?all.filter(x=>!whoArr(x).length):all,n=openIn(g);
+    if(packFilter==='needs'&&!items.length)continue;
     h+=`<div class="grp">${esc(g)}${n?` <span class="cnt">${n}</span>`:''}</div>`;
     for(const x of items){const w=whoArr(x),mine=me&&w.includes(me);
       h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
-    if(!all.length)h+=`<div class="row"><div class="m blank">Nothing here yet.</div><div class="a">${readOnly||cats.length<2?'':`<button class="b ghost small" data-act="rmcat" data-g="${esc(g)}">Remove</button>`}</div></div>`;
-  }
-  if(!readOnly){
-    const addTo=cats.includes(packTab)?packTab:cats[0];
-    h+=`<form class="add packadd" data-kind="packing"><input name="item" aria-label="New item" placeholder="Add an item" required><select name="group" id="packCat" class="g" aria-label="Category">${cats.map(g=>`<option ${g===addTo?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="b small" type="submit">Add</button></form>`;
-    h+=addingCat?`<form class="add" id="catf" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="catName" aria-label="New category name" placeholder="New category name" required><button class="b small" type="submit">Add category</button><button type="button" class="b ghost small" data-act="cancelcat">Cancel</button></form>`:'<div class="bar"><button class="b ghost small" data-act="newcat">+ New category</button></div>';
+    if(!all.length)h+=`<div class="row"><div class="m blank">Nothing here yet.</div><div class="a">${readOnly||cats.length<2?'':`<button class="b ghost small" data-act="rmcat" data-g="${esc(g)}">Remove category</button>`}</div></div>`;
   }
   return h;
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='packview'){packView=b.dataset.v;try{localStorage.setItem('tp:packView',packView)}catch(e){}render()}
-  else if(a==='packneeds'){packNeeds=b.dataset.v==='1';render()}
-  else if(a==='goneeds'){packView='all';packNeeds=true}  // Home's "See all"; the link then opens Packing
+  else if(a==='packfilter'){packFilter=b.dataset.v;render()}
+  else if(a==='goneeds'){packView='all';packFilter='needs'}  // Home's "See all"; the link then opens Packing
 });
 // Remember the category picked for new items.
 document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});

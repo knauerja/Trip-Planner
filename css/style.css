@@ -220,3 +220,15 @@ body.home #tabs,body.home .setup{display:none}
 .ptabs button.ours{border-color:var(--act);color:var(--act)}
 .ptabs button.ours.on{color:var(--ink)}
 .grp .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--ros);color:var(--pays);font-size:12px;line-height:20px;text-align:center}
+/* One row of filter buttons (Everyone's list). Scrolls sideways on phones instead of wrapping. */
+.chiprow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;margin:8px -2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chiprow::-webkit-scrollbar{display:none}
+.chipf{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px var(--fb);padding:7px 12px;border-radius:999px;min-height:38px;cursor:pointer;white-space:nowrap}
+.chipf.on{background:var(--blu);border-color:transparent;box-shadow:inset 0 0 0 2px var(--ring)}
+.chipf.newcat{border-style:dashed;background:none;color:var(--act)}
+.chipf .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--ros);color:var(--pays);font-size:12px;line-height:20px;text-align:center}
+@media (min-width:701px){.chiprow{flex-wrap:wrap;overflow:visible}}
+/* Add an item: name, category and Add on one row, even on phones. */
+form.add.packadd{grid-template-columns:minmax(0,1fr) minmax(0,132px) auto}
+@media (max-width:520px){form.add.packadd .g{grid-column:auto;grid-row:auto}}
+form.add.packadd select{padding-right:6px;text-overflow:ellipsis}
