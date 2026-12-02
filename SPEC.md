@@ -8,7 +8,8 @@ A free, open source web app for planning a group vacation in a shared rental hou
 
 - **No accounts.** Making a trip gives you a private link. Anyone with the link can view and edit. That's the whole sign-in.
 - **Phone first.** Most people open it from a group text. Everything works one-handed at 360px wide.
-- **Plain language, no emoji.** Short labels like "I'll bring it" and "Mark as paid." Color marks each section instead of icons.
+- **Plain language, no emoji.** Short labels like "I'll bring it" and "Mark as paid." Each section has its own color (a dot on its headers). The five tabs also have simple line icons: a house, calendar, suitcase, shopping cart and dollar sign.
+- **The look ("Beach"):** a sea-colored header with a wave along its bottom edge and a soft sun (the logo's scene: on phones the sun rises from behind the wave), a sand-colored page, white cards with soft shadows and no borders, sea for actions and coral for adding and starting things. The start page shows the logo next to "Trip Planner." Light and dark versions.
 - **Households, not individuals.** The unit is a couple or family ("Banjo," "Zac & Kara"). Each has a headcount.
 - **Simple by default.** The group that inspired this abandoned a spreadsheet because it had too many tabs. Fewer screens, fewer fields, sensible defaults.
 

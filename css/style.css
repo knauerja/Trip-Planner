@@ -1,15 +1,13 @@
 /* Trip Planner styles, from the prototype.
    Fonts are the phone's own (no web fonts), so nothing is loaded from other sites. */
-/* VOICE: the group's own planning sheet, friendly and plain; color does the wayfinding, no emoji.
-   IDEA: the shared beach-house sheet, rebuilt for a phone: each tab is one of its colored sections.
-   PICTURE: the section bands themselves, in the sheet's pastels: lavender dinners, blue packing, pink groceries.
-   COLOUR and TYPE: white ground, ink text, the sheet's pastel fills per section, deep teal for actions. Nunito + Inter.
-   LAYOUT: one column up to 760px, tabs that scroll sideways, lists grouped like the sheet's gray sub-rows. */
+/* LOOK ("Beach"): a sea-colored header with a wave and a soft sun (the logo's scene), a sand page,
+   soft white cards without borders, sea for actions and coral for "add" and "start". Each section keeps its
+   own color for dots and highlights. Simple line icons on the tabs. Fonts are the phone's own. */
 :root{color-scheme:light dark;
 --fh:ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;--fb:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
---bg:#ffffff;--ink:#1d2230;--soft:#646b7a;--line:#eceef2;--card:#f7f8fa;--grp:#eeeeee;--act:#0e6e6e;--actInk:#fff;--gets:#1f7a4d;--pays:#c2412a;--lav:#d9d2e9;--blu:#cfe2f3;--pnk:#ead1dc;--grn:#d9ead3;--pch:#fce5cd;--ros:#f4cccc;--mon:#d0e8e1;--yel:#fff2cc;--ring:#0000001a;--bandSub:#3c4252}
+--bg:#faf5ec;--field:#ffffff;--ink:#20303a;--soft:#62737c;--line:#ebe2d2;--card:#ffffff;--grp:transparent;--act:#0f7c86;--actInk:#ffffff;--actSoft:#dff2f3;--coral:#e8704f;--coralInk:#ffffff;--coralSoft:#fde9e2;--gets:#1f7a4d;--pays:#c2412a;--lav:#e6dff3;--blu:#dbeaf7;--pnk:#f4dfe8;--grn:#e2efdc;--pch:#fbe7d1;--ros:#fde3dc;--mon:#d9efe8;--yel:#fdf0c8;--lavD:#8a5cd6;--bluD:#2a7fd4;--pnkD:#d64f8a;--grnD:#2e9e5b;--pchD:#e08a1e;--rosD:#c0392b;--monD:#14a3a3;--yelD:#d9a300;--ring:#0000001a;--bandSub:#5b6b74;--shadow:0 6px 18px #2a4b5414;--sea1:#5fc3cf;--sea2:#1b8f9b;--sea3:#0f6f7a;--sun:#ffe08a;--headInk:#ffffff}
 /* Dark mode. Written as a media query (not light-dark()) so phones older than iOS 17.5 get the right colors. */
-@media (prefers-color-scheme:dark){:root{--bg:#121417;--ink:#e9ecf2;--soft:#a3abba;--line:#262a32;--card:#1a1d23;--grp:#23272e;--act:#3fb8b0;--actInk:#0b1a1c;--gets:#6fd3a0;--pays:#ff8a6e;--lav:#3a3352;--blu:#22384d;--pnk:#4a2c3a;--grn:#26402a;--pch:#4a3622;--ros:#4d2a2a;--mon:#1f3d37;--yel:#46401f;--ring:#ffffff22;--bandSub:#c9cfda}}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a1e;--field:#16252a;--ink:#e6eef0;--soft:#9cb0b7;--line:#25363c;--card:#16252a;--grp:transparent;--act:#4cc3cb;--actInk:#06262a;--actSoft:#173c41;--coral:#ff9070;--coralInk:#2a120b;--coralSoft:#3b2520;--gets:#6fd3a0;--pays:#ff8a6e;--lav:#2e2842;--blu:#1c3245;--pnk:#3d2533;--grn:#1f3524;--pch:#3d2d1c;--ros:#3d2420;--mon:#1a3530;--yel:#3a341a;--lavD:#b49af0;--bluD:#6fb0f0;--pnkD:#f08cb8;--grnD:#6fd39a;--pchD:#f0b060;--rosD:#ff8a6e;--monD:#5fd6d0;--yelD:#f0cf5a;--ring:#ffffff22;--bandSub:#a9bcc2;--shadow:0 6px 18px #00000040;--sea1:#1f6f79;--sea2:#14525b;--sea3:#0c3a41;--sun:#e9c46a;--headInk:#f2fbfc}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--fb);overflow-x:hidden;overflow-x:clip}
 h1,h2,h3{font-family:var(--fh);margin:0;line-height:1.15;text-wrap:balance}
@@ -232,3 +230,103 @@ body.home #tabs,body.home .setup{display:none}
 form.add.packadd{grid-template-columns:minmax(0,1fr) minmax(0,132px) auto}
 @media (max-width:520px){form.add.packadd .g{grid-column:auto;grid-row:auto}}
 form.add.packadd select{padding-right:6px;text-overflow:ellipsis}
+
+/* =====================================================================
+   Beach look. Later rules here win over the older ones above.
+   ===================================================================== */
+
+/* ---------- Header: sea, a wave at the bottom edge, and a soft sun ---------- */
+.top{position:relative;border:0;color:var(--headInk);padding:22px max(5vw,16px) 46px;
+  background:linear-gradient(160deg,var(--sea1) 0%,var(--sea2) 55%,var(--sea3) 100%)}
+.top::before{content:"";position:absolute;width:84px;height:84px;right:22px;top:-30px;border-radius:50%;
+  background:var(--sun);box-shadow:0 0 0 10px #ffe08a2e,0 0 40px 16px #ffe8a840}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:32px;background:var(--bg);
+  -webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 30" preserveAspectRatio="none"><path d="M0 15 C60 0 120 30 180 15 S300 0 360 15 V30 H0Z"/></svg>') top/100% 140% no-repeat;
+          mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 30" preserveAspectRatio="none"><path d="M0 15 C60 0 120 30 180 15 S300 0 360 15 V30 H0Z"/></svg>') top/100% 140% no-repeat}
+.top .in{position:relative;z-index:1}
+.top h1{color:var(--headInk);padding-right:56px}
+.top p{color:var(--headInk);opacity:.9}
+.setup{position:relative;z-index:2;background:#ffffff2e;color:var(--headInk);border:1px solid #ffffff55;border-radius:12px;backdrop-filter:blur(6px)}
+/* The start page: the logo next to the app's name, and no sun (the logo has its own). */
+.brandlogo{display:none;width:52px;height:52px;border-radius:14px;flex:none;box-shadow:0 6px 16px #0b4a5244}
+body.home .brandlogo{display:block}
+body.home .top::before{display:none}
+body.home .toprow{justify-content:flex-start;align-items:center;gap:14px}
+body.home .top h1{padding-right:0}
+.wrap{padding-top:10px}
+
+/* ---------- Cards: white, soft shadow, no borders ---------- */
+.band,.mcard,form.box,.iday,.trip,.card,.nextdue,.me{background:var(--card);border:0;border-radius:20px;box-shadow:var(--shadow)}
+.band{padding:14px 18px;margin:18px 0 10px}
+.band h2{display:flex;align-items:center;gap:9px;font-size:21px}
+.band h2::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--d,var(--act));flex:none}
+.band p{color:var(--bandSub)}
+.mcard{padding:14px 16px;margin-bottom:10px}
+form.box{padding:18px}
+.iday{padding:14px 16px;margin-bottom:12px}
+.iday.today{box-shadow:var(--shadow),inset 0 0 0 2px var(--act)}
+.trip,.card{padding:14px 16px}
+.trip h3::before,.card h3::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:middle}
+.nextdue{border-left:0;box-shadow:var(--shadow),inset 4px 0 0 var(--act)}
+.nextdue.late{box-shadow:var(--shadow),inset 4px 0 0 var(--pays)}
+.note{background:var(--card);border-radius:16px;box-shadow:var(--shadow)}
+.note.warn{background:var(--coralSoft)}
+.me{padding:10px 16px}
+/* Section headings inside lists: plain bold text instead of gray bars. */
+.grp{background:none;border-radius:0;padding:16px 2px 4px;font:800 15px var(--fh);color:var(--ink);margin:0}
+.sec h2{font-size:19px}
+.sec a,.band a{color:var(--act)}
+
+/* ---------- Fields: white on the sand page, sand inside cards ---------- */
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:14px}
+form.box input,form.box select,form.box textarea,.mcard input,.mcard select,.q input,.q select,.q textarea{background:var(--bg)}
+.sh,.evenly,.plrow,.sharelink{background:var(--bg);border-radius:14px}
+.taglist span{background:var(--bg);border-color:var(--line)}
+
+/* ---------- Buttons: sea for actions, coral for adding and starting ---------- */
+button.b,a.b{border-radius:14px;font-weight:700}
+button.ghost,a.b.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+form.add button[type=submit],#newtrip button[type=submit],#copyf button[type=submit],#ownf button[type=submit]{background:var(--coral);color:var(--coralInk)}
+button.danger{background:var(--coralSoft);color:var(--pays)}
+.addday{border-radius:14px;border-color:var(--line)}
+.chip{background:var(--bg);border-color:var(--line)}
+
+/* ---------- Switches, filters and sub-tabs: white pills, sea when chosen ---------- */
+.seg{background:var(--card);border:0;border-radius:14px;box-shadow:var(--shadow)}
+.seg button{border-radius:11px}
+.seg button.on{background:var(--actSoft);color:var(--act);box-shadow:none;font-weight:700}
+.ptabs button,.chipf,.moneynav a{background:var(--card);border-color:transparent;box-shadow:0 2px 8px #2a4b540f}
+.ptabs button.on,.ptabs.pl button.on,.ptabs.mt button.on,.ptabs.gt button.on,.chipf.on,.moneynav a.on{background:var(--actSoft);color:var(--act);border-color:transparent;box-shadow:inset 0 0 0 1.5px var(--act)}
+.chipf.newcat,.ptabs .newcat{background:none;border:1px dashed var(--line);box-shadow:none}
+.vote{background:var(--card);border-color:var(--line)}
+.vote.on{background:var(--yel);border-color:transparent}
+.todaytag{background:var(--act);color:var(--actInk)}
+
+/* ---------- Tabs with icons ---------- */
+.tabs a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* Laptops and tablets: the tabs sit in the sea header as light pills. */
+@media (min-width:701px){
+  .tabs{padding-bottom:4px;position:relative;z-index:1}
+  .tabs a{display:inline-flex;align-items:center;gap:7px;background:#ffffff26;color:var(--headInk);border:1px solid #ffffff40}
+  .tabs a.on{background:#fff;color:#0f6f7a;border-color:#fff;box-shadow:none}
+}
+/* Phones: a white bar along the bottom, an icon over each label, the current screen in sea. */
+@media (max-width:700px){
+  .top{padding-bottom:40px}
+  /* The sun rises from behind the wave, bottom right, like the logo. Text keeps clear of it. */
+  .top::before{width:66px;height:66px;top:auto;right:26px;bottom:12px}
+  .top p{padding-right:84px}
+  .tabs{background:var(--card);border-top:0;box-shadow:0 -6px 20px #2a4b5426;padding-top:6px}
+  .tabs a{color:var(--soft);font-size:12px;font-weight:700;gap:3px;min-height:52px}
+  .tabs a::before{content:none}
+  .tabs a svg{width:24px;height:24px;padding:3px 13px;box-sizing:content-box;border-radius:999px}
+  .tabs a.on{background:none;color:var(--act)}
+  .tabs a.on svg{background:var(--actSoft)}
+  .tabs .cnt{transform:translate(16px,-18px)}
+}
+
+/* ---------- Pop-up questions ---------- */
+.q{background:var(--card);border-radius:24px 24px 0 0}
+@media(min-width:640px){.q{border-radius:24px}}
+.q .pick button{background:var(--bg);border-color:var(--line)}
+.q .pick button.on{background:var(--act);color:var(--actInk)}

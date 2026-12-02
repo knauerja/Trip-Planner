@@ -40,7 +40,7 @@ const chipOf=id=>`<span class="chip">${dotOf(id)}${esc(nameOf(id))}</span>`;
 const isShared=x=>x.kind!=='grocery'&&x.kind!=='personal';
 const whoArr=x=>Array.isArray(x.who)?x.who.filter(Boolean):x.who?[x.who]:[];
 function tripDays(){const a=pd(S.settings?.start),b=pd(S.settings?.end);if(!a||!b||b<a)return[];const out=[];for(let d=new Date(a);d<=b&&out.length<31;d.setDate(d.getDate()+1))out.push(iso(d));return out}
-const band=(title,c,sub)=>`<div class="band" style="--c:var(--${c})"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`;
+const band=(title,c,sub)=>`<div class="band" style="--c:var(--${c});--d:var(--${c}D)"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`;
 const optsHouseholds=(sel,extra)=>(extra||'')+households().map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
 const houseExp=()=>S.expenses.find(e=>e.house);
 const profOf=id=>S.profiles.find(p=>p.id===id)||{};
@@ -626,8 +626,8 @@ function render(){
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
-  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days]').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
-  {const n=unclaimedPacking();$('#tabs a[data-v=packing]').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
+  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days] .tl').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
+  {const n=unclaimedPacking();$('#tabs a[data-v=packing] .tl').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
   const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMine)();
   scrollToToday();
