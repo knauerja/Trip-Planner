@@ -58,7 +58,7 @@ const calcEx=()=>settle(ids(),S.expenses,S.payments);
 const expTotal=()=>S.expenses.filter(e=>ids().includes(e.paidBy)&&ids().some(i=>Number((e.shares||{})[i])>0)).reduce((s,e)=>s+(Number(e.amount)||0),0);
 
 function banner(){
-  let h='';
+  let h=updateNote();
   if(practice)h+='<div class="note">Practice mode: this trip is saved only in this browser on this device. Nobody else can see it yet.</div>';
   if(readOnly)h+=`<div class="note"><b>View only.</b> ${pinState==='locked'?'Too many wrong PINs. Try again in 15 minutes.':'This trip has an edit PIN. Enter it to make changes and see the house info.'}${pinState==='locked'?'':'<form id="pinf" class="add" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Edit PIN" aria-label="Edit PIN" required><button class="b small" type="submit">Unlock</button></form>'}</div>`;
   if(S.stale)h+='<div class="note warn">Can\'t reach the shared trip right now. What you see may be out of date.</div>';
@@ -249,6 +249,7 @@ function vMine(){
   return h+homeScreenTip();
 }
 const tripLink=()=>location.origin+location.pathname+'#'+trip;
+const updateNote=()=>updateReady?'<div class="note"><b>A new version of Trip Planner is out.</b> <button class="b small" data-act="reloadapp" style="margin-left:6px">Reload</button></div>':'';
 /** On phones, a one-time tip about adding the trip to the home screen. */
 function homeScreenTip(){
   let hidden=false;try{hidden=localStorage.getItem('tp:hidetip')==='1'}catch(e){}
@@ -719,6 +720,7 @@ function renderHome(){
   $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
   $('#plWrap').innerHTML='';
   let h='';
+  h+=updateNote();
   if(backend.configProblem)h+=`<div class="note warn"><b>Setup problem:</b> ${esc(backend.configProblem)}</div>`;
   if(practice)h+='<div class="note">Practice mode: trips you start here are saved only in this browser on this device.</div>';
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
@@ -755,6 +757,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='gotravel'){pendingEditArr=me;location.hash='#travel'}
   else if(a==='quickexp'){nextDraft=blankDraft();location.hash='#expenses'}
   else if(a==='jumphouse'){ev.preventDefault();document.getElementById('houseinfo')?.scrollIntoView({behavior:'smooth'})}
+  else if(a==='reloadapp'){reloadForUpdate()}
   else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
 });
@@ -868,6 +871,33 @@ document.addEventListener('submit',async ev=>{
   }
 });
 
+/* ---------- Picking up new releases ----------
+   GitHub lets phones keep a saved copy of the page for up to 10 minutes, and closing the
+   home-screen app doesn't clear it. So whenever the app opens or comes back on screen, it
+   asks for the latest page. If a newer release is out, it reloads, or, if you're in the
+   middle of typing something, shows a "Reload" note instead so nothing you typed is lost. */
+const MY_VERSION=new URL(import.meta.url).searchParams.get('v')||'';
+window.tripPlannerVersion=MY_VERSION;
+let updateReady='';
+async function checkForUpdate(){
+  if(!/^[0-9a-f]{8}$/.test(MY_VERSION))return; // a copy on your own computer: nothing to compare
+  let latest='';
+  try{
+    // cache:'reload' gets a fresh copy and also refreshes the saved one, so the reload below uses it.
+    const html=await (await fetch(location.href.split('#')[0],{cache:'reload'})).text();
+    latest=(html.match(/app\.js\?v=([0-9a-f]{8})/)||[])[1]||'';
+  }catch(e){return}
+  if(!latest||latest===MY_VERSION)return;
+  let tried='';try{tried=sessionStorage.getItem('tp:reloadedFor')||''}catch(e){}
+  if(tried!==latest&&!busy()&&!Q){try{sessionStorage.setItem('tp:reloadedFor',latest)}catch(e){}location.reload();return}
+  if(updateReady!==latest){updateReady=latest;trip?soft():renderHome()}
+}
+function reloadForUpdate(){
+  // Add the release number to the address, so the browser can't hand back its old saved copy.
+  location.replace(location.pathname+'?u='+updateReady+location.hash);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkForUpdate()});
+
 // While someone is typing, hide the bottom tab bar on phones so it doesn't sit on top of the keyboard.
 const isField=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]),textarea,select');
 document.addEventListener('focusin',e=>{if(isField(e.target))document.body.classList.add('typing')});
@@ -875,3 +905,4 @@ document.addEventListener('focusout',e=>{if(!isField(e.relatedTarget))document.b
 
 window.addEventListener('hashchange',route);
 route();
+checkForUpdate();
