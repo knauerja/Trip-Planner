@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -57,5 +57,20 @@ jobs:
         with:
           path: .
 
+      # Known GitHub bug (github.com/actions/deploy-pages/issues/451): the publish step can
+      # look for the packaged site a moment before GitHub has registered it. So wait a bit,
+      # and if it still misses, wait longer and try once more.
+      - name: Give GitHub a moment to register the packaged site
+        run: sleep 15
+
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: If publishing missed the package, wait and try again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
