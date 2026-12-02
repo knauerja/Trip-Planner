@@ -167,7 +167,7 @@ function yourPlans(){
   let h=sec('What you signed up for');
   for(const d of nights){const r=dinnerOf(d);
     h+=card(`<div class="m">Dinner · ${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Menu not set yet'}</div>${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}`)}
-  if(!nights.length)h+=card(`<div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#meals">See the nights</a>':''}</div>`);
+  if(!nights.length)h+=card(`<div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#days">See the days</a>':''}</div>`);
   h+=card(bringing.length?`<div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${bringing.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div>${everyone.length?`<div class="hint" style="margin-top:6px">Everyone brings their own: ${everyone.map(esc).join(', ')}.</div>`:''}`:'<div class="m">You haven\'t signed up to bring anything yet. <a href="#packing">Packing list</a></div>');
   if(a.arriveDate)h+=card(`<div class="m">Getting there</div><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${drive?'Getting in':'Landing'} ${fmtDay(a.arriveDate)}${a.arriveTime?', '+fmtTime(a.arriveTime):''}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div>`);
   return h;
@@ -187,7 +187,7 @@ function tonight(){
   const t=today(),days=tripDays(),last=days[days.length-1],hc=headcount(),needs=needsList();
   if(t===last){const out=S.settings?.houseInfo?.checkout;return sec('Today')+card(`<div class="t">Checkout day${out?': '+esc(out):''}</div><div class="m">Safe travels home.</div>`)}
   const r=dinnerOf(t),mine=me&&r.chef===me;
-  let h=sec('Tonight','#meals','All dinners');
+  let h=sec('Tonight','#days','All days');
   h+=card(`<div class="m">${mine?'You\'re cooking tonight':'Dinner'}</div><div class="big">${r.dinner?esc(r.dinner):'Not planned yet'}</div><div class="chips">${r.chef?chipOf(r.chef):'<span class="need">Needs makers</span>'}</div>${r.drink?`<div class="m">Drink: ${esc(r.drink)}</div>`:''}${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}${!r.chef&&me&&!readOnly?`<div class="bar" style="margin:8px 0 0"><button class="b small" data-act="makeit" data-d="${esc(t)}">We'll make it</button></div>`:''}`);
   const i=days.indexOf(t),tm=days[i+1];
   if(tm&&tm!==last){const r2=dinnerOf(tm);h+=`<p class="hint">Tomorrow: ${r2.dinner?esc(r2.dinner):'dinner not planned'}${r2.chef?' · '+esc(nameOf(r2.chef)):' · needs makers'}</p>`}
@@ -201,9 +201,9 @@ function todayPlans(){
   const comings=S.travel.filter(a=>a.arriveDate===t&&households().some(c=>c.id===a.id)).map(a=>`${a.mode==='fly'?'Landing':'Getting in'}${a.arriveTime?' around '+fmtTime(a.arriveTime):''}: ${esc(nameOf(a.id))}`);
   const goings=S.travel.filter(a=>a.departDate===t&&households().some(c=>c.id===a.id)).map(a=>`${a.mode==='fly'?'Flying out':'Heading home'}${a.departTime?' around '+fmtTime(a.departTime):''}: ${esc(nameOf(a.id))}`);
   let inner=plans.map(x=>`<div class="iitem" style="grid-template-columns:72px minmax(0,1fr)"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}</div></div>`).join('');
-  if(!plans.length)inner+='<div class="m blank">Nothing planned. <a href="#plans">See ideas</a></div>';
+  if(!plans.length)inner+='<div class="m blank">Nothing planned. <a href="#ideas">See ideas</a></div>';
   for(const line of [...comings,...goings])inner+=`<div class="m" style="margin-top:6px">${line}</div>`;
-  return sec('Today\'s plans','#plans','All plans')+card(inner);
+  return sec('Today\'s plans','#days','All days')+card(inner);
 }
 
 /** During the trip: the grocery list and adding an expense, one tap away. */
@@ -259,50 +259,73 @@ function homeScreenTip(){
   return `<div class="note" style="margin-top:22px"><b>Tip:</b> put this trip on your home screen so it opens like an app. ${how}${ios?' Copy the trip link first: the home screen app keeps its own list, so the first time you open it there, paste the link and pick your household again.':''}<div class="bar" style="margin:8px 0 0">${ios?`<button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button>`:''}<button class="b ghost small" data-act="hidetip">Got it</button></div></div>`;
 }
 
-/* ---------- Meals ---------- */
-function vMeals(){
-  let h=banner();const days=tripDays();
-  {const hc=headcount(),nd=needsList();let sub='Who\'s making it, what\'s for dinner, and the fun drink of the night.';
-  if(hc.ad||hc.kd)sub+=` Cooking for about ${hc.ad} adults${hc.kd?` and ${hc.kd} kids`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`;
-  h+=band('Dinners','lav',sub);if(nd.length)h+=`<div class="note"><b>Food needs:</b> ${nd.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`}
-  if(!days.length)h+='<p class="empty">Add your check-in and checkout dates in Trip setup to lay out the dinners.</p><a class="b" href="#setup">Set the dates</a>';
-  const makerOpts=sel=>`<option value="">Not decided</option><option value="all" ${sel==='all'?'selected':''}>Everyone</option><option value="takeout" ${sel==='takeout'?'selected':''}>Takeout</option>`+optsHouseholds(sel);
-  for(const ds of days){const d=pd(ds),r=S.dinners.find(x=>x.id===ds)||{};
-    const label=`<div class="dn">${WD[d.getDay()]}<span>${d.getMonth()+1}/${d.getDate()}</span></div>`;
-    if(editDay===ds&&!readOnly){h+=`<div class="dinner">${label}<form id="dayf" data-d="${esc(ds)}" style="display:grid;gap:10px"><label>Makers<select id="dChef">${makerOpts(r.chef||'')}</select></label><label>Meal<input id="dDinner" value="${esc(r.dinner||'')}"></label><label>Fun drink<input id="dDrink" value="${esc(r.drink||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelday">Cancel</button></div></form></div>`;continue}
-    h+=`<div class="dinner">${label}<div><div class="meal">${r.dinner?esc(r.dinner):'<span class="blank">Not planned yet</span>'}</div>${r.drink?`<div class="drink">Drink: ${esc(r.drink)}</div>`:''}<div class="chips">${r.chef?chipOf(r.chef):ds===days[days.length-1]?'':'<span class="need">Needs makers</span>'}</div></div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editday" data-d="${esc(ds)}">Edit</button></div>`}</div>`}
+/* ---------- Days: one card per day ----------
+   Each day shows who's arriving or leaving, the plans, and dinner, in the order the day happens.
+   Sub-tabs: Days, Ideas (things to do, with +1s) and Travel (everyone's travel details). */
+let daysTab='days',addPlanDay=null,schedIdea=null,wantToday=false;
+/** During the trip, open Days at today's card. Tried again when the trip finishes loading. */
+function scrollToToday(){if(!wantToday||view!=='days')return;const el=document.getElementById('day-'+today());if(el){el.scrollIntoView();wantToday=false}}
+const voteArr=x=>Array.isArray(x.votes)?x.votes:[];
+const linkOf=u=>{u=String(u||'');return u.startsWith('https://')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open link</a>`:''};
+const makerOpts=sel=>`<option value="">Not decided</option><option value="all" ${sel==='all'?'selected':''}>Everyone</option><option value="takeout" ${sel==='takeout'?'selected':''}>Takeout</option>`+optsHouseholds(sel);
+
+function daysTabs(){
+  const nights=openNights().length,ideas=S.ideas.filter(x=>!x.day).length;
+  const noTravel=households().filter(c=>!(S.travel.find(x=>x.id===c.id)||{}).arriveDate).length;
+  const tab=(k,label,n,warn)=>`<button role="tab" aria-selected="${daysTab===k}" class="${daysTab===k?'on':''}" data-act="dtab" data-t="${k}">${label}${n?` <span class="cnt${warn?'':' n'}">${n}</span>`:''}</button>`;
+  return `<div class="ptabs pl" role="tablist" aria-label="Days">${tab('days','Days',nights,true)}${tab('ideas','Ideas',ideas)}${tab('travel','Travel',noTravel)}</div>`;
+}
+
+function vDays(){
+  let h=banner()+daysTabs();
+  if(daysTab==='ideas')return h+ideasList();
+  if(daysTab==='travel')return h+travelList();
+  const days=tripDays(),hc=headcount(),nd=needsList();
+  let sub='Who\'s arriving, what\'s planned, and who\'s making dinner.';
+  if(hc.ad||hc.kd)sub+=` Dinner is for about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`;
+  h+=band('Days','lav',sub);
+  if(nd.length)h+=`<div class="note"><b>Food needs:</b> ${nd.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`;
+  if(!days.length)return h+'<p class="empty">Add your check-in and checkout dates in Trip setup to lay out the days.</p><a class="b" href="#setup">Set the dates</a>';
+  for(const ds of days)h+=dayCard(ds,ds===days[days.length-1]);
   return h;
 }
 
+function dayCard(ds,isLast){
+  const d=pd(ds),t=today(),isToday=ds===t,isPast=ds<t;
+  const plans=S.ideas.filter(x=>x.day===ds).sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99')));
+  const here=a=>households().some(c=>c.id===a.id);
+  const comings=S.travel.filter(a=>a.arriveDate===ds&&here(a)).map(a=>`${a.mode==='fly'?'Landing':'Getting in'}${a.arriveTime?' around '+fmtTime(a.arriveTime):''}: ${esc(nameOf(a.id))}`);
+  const goings=S.travel.filter(a=>a.departDate===ds&&here(a)).map(a=>`${a.mode==='fly'?'Flying out':'Heading home'}${a.departTime?' around '+fmtTime(a.departTime):''}: ${esc(nameOf(a.id))}`);
+  let h=`<div class="iday${isToday?' today':''}${isPast?' past':''}" id="day-${ds}"><div class="dh"><h3>${WD[d.getDay()]}${isToday?' <span class="todaytag">Today</span>':''}</h3><span class="hint">${d.getMonth()+1}/${d.getDate()}</span></div>`;
+  for(const line of [...comings,...goings])h+=`<div class="tline">${line}</div>`;
+  for(const x of plans)h+=`<div class="iitem"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}${x.link&&String(x.link).startsWith('https://')?`<div class="m">${linkOf(x.link)}</div>`:''}</div>${readOnly?'':`<button class="x" data-act="unsched" data-id="${esc(x.id)}" aria-label="Take ${esc(x.title)} off this day">×</button>`}</div>`;
+  if(!readOnly)h+=addPlanDay===ds?`<form class="sched" id="dayadd" data-d="${ds}"><input id="daTitle" placeholder="What's the plan?" required aria-label="Plan"><input id="daTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add</button><button type="button" class="b ghost small" data-act="canceladd">Cancel</button></form>`:`<button class="addday" data-act="addplan" data-d="${ds}">+ Add a plan</button>`;
+  h+=isLast?checkoutBlock():dinnerBlock(ds);
+  return h+'</div>';
+}
 
-/* ---------- Plans ---------- */
-let planTab='itinerary',addPlanDay=null,schedIdea=null;try{planTab=localStorage.getItem('planTab')||'itinerary'}catch(e){}
-const voteArr=x=>Array.isArray(x.votes)?x.votes:[];
-const linkOf=u=>{u=String(u||'');return u.startsWith('https://')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open link</a>`:''};
-function vPlans(){
-  let h=banner();const ideas=S.ideas,unsched=ideas.filter(x=>!x.day),tab=planTab==='ideas'?'ideas':'itinerary';
-  h+=`<div class="ptabs pl" role="tablist" aria-label="Plans"><button role="tab" aria-selected="${tab==='itinerary'}" class="${tab==='itinerary'?'on':''}" data-act="pltab" data-t="itinerary">Itinerary</button><button role="tab" aria-selected="${tab==='ideas'}" class="${tab==='ideas'?'on':''}" data-act="pltab" data-t="ideas">Ideas${unsched.length?` <span class="cnt n">${unsched.length}</span>`:''}</button></div>`;
-  if(tab==='ideas'){
-    h+=band('Ideas','yel','Suggest things to do. Give a +1 to the ones you\'re into, then add the winners to a day.');
-    if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on Home so your name shows on it.</span>'}</div></form>`;
-    const list=[...unsched].sort((a,b)=>voteArr(b).length-voteArr(a).length||(a.createdAt||0)-(b.createdAt||0));
-    if(!list.length)h+='<p class="empty">No ideas yet. Be the first.</p>';
-    const days=tripDays();
-    for(const x of list){const v=voteArr(x),mine=me&&v.includes(me);
-      h+=`<div class="idea"><div class="it"><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}<div class="m">${x.by?'Suggested by '+esc(nameOf(x.by)):''}${x.link&&String(x.link).startsWith('https://')?(x.by?' · ':'')+linkOf(x.link):''}</div></div>
-      <button class="vote${mine?' on':''}" data-act="vote" data-id="${esc(x.id)}" ${readOnly?'disabled':''} aria-pressed="${!!mine}" aria-label="+1 ${esc(x.title)}">+1 <b>${v.length}</b></button>
-      ${readOnly?'':schedIdea===x.id?`<form class="sched" data-id="${esc(x.id)}"><select id="sDay" aria-label="Which day">${days.map(d=>`<option value="${d}">${fmtDay(d)}</option>`).join('')}</select><input id="sTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add to day</button><button type="button" class="b ghost small" data-act="cancelsched">Cancel</button></form>`:`<div class="acts">${days.length?`<button class="b ghost small" data-act="sched" data-id="${esc(x.id)}">Add to itinerary</button>`:''}<button class="x" data-act="del" data-col="ideas" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.title)}">×</button></div>`}</div>`}
-    return h}
-  h+=band('Itinerary','yel','The loose plan for each day. Add something directly, or pull from Ideas.');
+function checkoutBlock(){
+  const out=S.settings?.houseInfo?.checkout;
+  return `<div class="dinblk"><div class="tm">Checkout</div><div class="t">${out?esc(out):'Checkout day'}</div></div>`;
+}
+
+function dinnerBlock(ds){
+  const r=dinnerOf(ds);
+  if(editDay===ds&&!readOnly)return `<form class="dinblk" id="dayf" data-d="${esc(ds)}" style="display:grid;gap:10px;grid-template-columns:1fr"><label>Makers<select id="dChef">${makerOpts(r.chef||'')}</select></label><label>Meal<input id="dDinner" value="${esc(r.dinner||'')}"></label><label>Fun drink<input id="dDrink" value="${esc(r.drink||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelday">Cancel</button></div></form>`;
+  const makeIt=!r.chef&&me&&!readOnly?`<button class="b small" data-act="makeit" data-d="${esc(ds)}">We'll make it</button>`:'';
+  return `<div class="dinblk"><div class="tm">Dinner</div><div><div class="t">${r.dinner?esc(r.dinner):'<span class="blank">Not planned yet</span>'}</div>${r.drink?`<div class="m">Drink: ${esc(r.drink)}</div>`:''}<div class="chips">${r.chef?chipOf(r.chef):'<span class="need">Needs makers</span>'}</div>${makeIt||!readOnly?`<div class="bar" style="margin:8px 0 0">${makeIt}${readOnly?'':`<button class="b ghost small" data-act="editday" data-d="${esc(ds)}">Edit</button>`}</div>`:''}</div></div>`;
+}
+
+function ideasList(){
+  let h=band('Ideas','yel','Suggest things to do. Give a +1 to the ones you\'re into, then add the winners to a day.');
+  if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on Home so your name shows on it.</span>'}</div></form>`;
+  const list=S.ideas.filter(x=>!x.day).sort((a,b)=>voteArr(b).length-voteArr(a).length||(a.createdAt||0)-(b.createdAt||0));
+  if(!list.length)h+='<p class="empty">No ideas yet. Be the first.</p>';
   const days=tripDays();
-  if(!days.length)return h+'<p class="empty">Add your trip dates in Trip setup to lay out the days.</p><a class="b" href="#setup">Set the dates</a>';
-  for(const ds of days){const d=pd(ds),items=ideas.filter(x=>x.day===ds).sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99'))),r=S.dinners.find(x=>x.id===ds)||{};
-    h+=`<div class="iday"><div class="dh"><h3>${WD[d.getDay()]}</h3><span class="hint">${d.getMonth()+1}/${d.getDate()}</span></div>`;
-    for(const x of items)h+=`<div class="iitem"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}${x.link&&String(x.link).startsWith('https://')?`<div class="m">${linkOf(x.link)}</div>`:''}</div>${readOnly?'':`<button class="x" data-act="unsched" data-id="${esc(x.id)}" aria-label="Take ${esc(x.title)} off this day">×</button>`}</div>`;
-    if(!items.length)h+='<div class="m blank" style="padding:4px 0">Open day</div>';
-    if(r.dinner)h+=`<div class="iitem din"><div class="tm">Dinner</div><div><div class="t">${esc(r.dinner)}</div>${r.chef?`<div class="m">${esc(nameOf(r.chef))}</div>`:''}</div></div>`;
-    if(!readOnly)h+=addPlanDay===ds?`<form class="sched" id="dayadd" data-d="${ds}"><input id="daTitle" placeholder="What's the plan?" required aria-label="Plan"><input id="daTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add</button><button type="button" class="b ghost small" data-act="canceladd">Cancel</button></form>`:`<button class="addday" data-act="addplan" data-d="${ds}">+ Add to ${WD[d.getDay()]}</button>`;
-    h+='</div>'}
+  for(const x of list){const v=voteArr(x),mine=me&&v.includes(me);
+    h+=`<div class="idea"><div class="it"><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}<div class="m">${x.by?'Suggested by '+esc(nameOf(x.by)):''}${x.link&&String(x.link).startsWith('https://')?(x.by?' · ':'')+linkOf(x.link):''}</div></div>
+    <button class="vote${mine?' on':''}" data-act="vote" data-id="${esc(x.id)}" ${readOnly?'disabled':''} aria-pressed="${!!mine}" aria-label="+1 ${esc(x.title)}">+1 <b>${v.length}</b></button>
+    ${readOnly?'':schedIdea===x.id?`<form class="sched" data-id="${esc(x.id)}"><select id="sDay" aria-label="Which day">${days.map(d=>`<option value="${d}">${fmtDay(d)}</option>`).join('')}</select><input id="sTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add to day</button><button type="button" class="b ghost small" data-act="cancelsched">Cancel</button></form>`:`<div class="acts">${days.length?`<button class="b ghost small" data-act="sched" data-id="${esc(x.id)}">Add to a day</button>`:''}<button class="x" data-act="del" data-col="ideas" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.title)}">×</button></div>`}</div>`}
   return h;
 }
 
@@ -343,8 +366,9 @@ function vGroceries(){
 }
 
 /* ---------- Getting there ---------- */
-function vTravel(){
-  let h=banner()+band('Getting there','pch','Who\'s driving or flying, and when everyone gets in.');
+/** The Travel sub-tab of Days: everyone's travel details, sorted by arrival. */
+function travelList(){
+  let h=band('Getting there','pch','Who\'s driving or flying, and when everyone gets in.');
   const cs=households();if(!cs.length)return h+'<a class="b" href="#setup">Add households</a>';
   const rec=id=>S.travel.find(a=>a.id===id)||{id};
   const drivers=cs.filter(c=>(rec(c.id).mode||'drive')==='drive').length;
@@ -519,9 +543,10 @@ function render(){
   const pl=String(s.playlist||'');$('#plWrap').innerHTML=pl.startsWith('https://')?`<a class="playlist" href="${esc(pl)}" target="_blank" rel="noopener">Add songs to the playlist</a>`:'';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
-  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=meals]').innerHTML='Dinners'+(open?` <span class="cnt">${open}</span>`:'')}
-  const V={mine:vMine,plans:vPlans,meals:vMeals,packing:vPacking,groceries:vGroceries,travel:vTravel,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
-  $('#main').innerHTML=(V[view]||vMeals)();
+  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days]').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
+  const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
+  $('#main').innerHTML=(V[view]||vMine)();
+  scrollToToday();
   if(!Q&&S.ready&&!S.stale)setTimeout(maybeQuestionnaire,0);
 }
 function rerenderShares(){const el=$('#shareRows');if(el)el.innerHTML=sharesHtml()}
@@ -565,7 +590,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='cancelplan'){planEdit=false;render()}
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
   else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:'House',house:true,createdAt:Date.now()})}
-  else if(a==='pltab'){planTab=b.dataset.t;try{localStorage.setItem('planTab',planTab)}catch(e){}render()}
+  else if(a==='dtab'){daysTab=b.dataset.t;render()}
   else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on Home) so your +1 counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
   else if(a==='sched'){schedIdea=b.dataset.id;render()}
   else if(a==='cancelsched'){schedIdea=null;render()}
@@ -636,8 +661,10 @@ document.addEventListener('submit',async ev=>{
 // Addresses look like  #<trip secret>/<screen>,  for example  #8fK2…/meals.
 // The secret sits after the #, so browsers never send it to the web host.
 // Links inside the app are plain  #meals  and get the trip added back here.
-const VIEWS=['mine','plans','meals','packing','groceries','travel','balances','house','expenses','payments','setup'];
-const ALIAS={week:'meals',bring:'packing',arrivals:'travel'};
+const VIEWS=['mine','days','packing','groceries','balances','house','expenses','payments','setup'];
+// Older addresses still work: Dinners, Plans and Travel are now parts of Days.
+const ALIAS={week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
+const DAYS_TAB={ideas:'ideas',travel:'travel',arrivals:'travel'};
 const M3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(s,e){const a=pd(s),b=pd(e);if(!a||!b)return'';return M3[a.getMonth()]+' '+a.getDate()+'–'+(a.getMonth()===b.getMonth()?'':M3[b.getMonth()]+' ')+b.getDate()}
 
@@ -661,10 +688,13 @@ function route(){
   let{secret,v}=parseHash();
   if(!secret&&trip&&VIEWS.includes(ALIAS[v]||v)){history.replaceState(null,'','#'+trip+'/'+v);secret=trip}
   if(secret!==trip)openTripPage(secret);
+  if(ALIAS[v]==='days'||v==='days')daysTab=DAYS_TAB[v]||'days';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
   editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;
+  wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
+  scrollToToday();
 }
 function renderMissing(){
   $('#tripName').textContent='Trip not found';$('#tripSub').textContent='';document.title='Trip not found';$('#plWrap').innerHTML='';

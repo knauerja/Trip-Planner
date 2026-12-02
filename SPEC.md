@@ -34,28 +34,23 @@ Changes with the trip's dates, so the most useful things are on top at each stag
 - **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with buttons for the list and "+ Add an expense"; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
 - **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
 
-### 2. Dinners
-- One row per night from check-in to the night before checkout. Fields: makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers." The tab shows a count of those.
-- Header line with total headcount and a food-needs note.
-- Breakfast, lunch and snacks don't have their own lists. Anything to buy goes on the grocery list. (An earlier version had separate Breakfast, Lunch and Snacks lists; they were folded into Groceries because they were really a second shopping list.)
+### 2. Days
+One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Days opens at today's card, marked "Today," with earlier days dimmed.
+- **Each day:** who's getting in or heading home that day ("Getting in around 4:00 PM: Zac & Kara"), the timed plans (each can be taken off the day, back to Ideas), "+ Add a plan," and dinner.
+- **Dinner** (every night but the last): makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers" and have a "We'll make it" button. "Edit" changes all three. The last day shows checkout and the checkout time instead.
+- Header line with total headcount and a food-needs note. The Days tab shows a count of nights that need makers.
+- **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others give a +1 (one per household). Sorted by votes. "Add to a day" picks a day and optional time.
+- **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
 
-### 3. Plans
-Sub-tabs: Itinerary, Ideas.
-- **Ideas:** anyone suggests something to do (title, optional details, optional https link). Others give a +1 (one per household). Sorted by votes. "Add to itinerary" picks a day and optional time.
-- **Itinerary:** a card per day with timed items, and that night's dinner at the bottom. "+ Add to Monday" adds directly to a day. Items can be taken off a day (back to Ideas).
-
-### 4. Packing
+### 3. Packing
 - Category sub-tabs. Every new trip starts with Fun & games, Kitchen items, House items. "+ New category" adds others (Beach stuff, Kid stuff). Empty categories can be removed.
 - Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
 - Each tab shows a count of unclaimed items.
 
-### 5. Groceries
+### 4. Groceries
 A running list of what to buy, for a big grocery run or a quick stop. No claims and no store names: whoever goes shopping uses the list. Checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
 
-### 6. Travel
-- Each household: Driving or Flying. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival.
-
-### 7. Money
+### 5. Money
 Sub-tabs: Who owes who, House, Expenses, Payments.
 - **Expenses:** item, amount, paid by, date, and the split: "Split evenly" (1 share per household) or "Custom split" (− / + steppers per household; 0 = sat out, extra shares for extra tickets like an older kid). Live per-household amounts while editing.
 - **Payments:** money one household sent another. Not counted as trip spending.
