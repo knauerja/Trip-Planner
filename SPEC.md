@@ -23,8 +23,8 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - Export a trip to CSV or JSON for backup.
 
 ## Screens (tabs, in order)
-Home, Days, one list tab, Money, with Trip setup behind a button at the top. On phones the tabs sit in a bar at the bottom of the screen.
-The list tab follows the trip: it's **Packing** before the trip and **Groceries** from the first day on, because that's when each one matters. Both screens have a Packing · Groceries switch at the top (the one that matters now comes first), so the other list is always one tap away. The Packing tab shows a count of items nobody's bringing.
+Home, Days, Packing, Groceries, Money, with Trip setup behind a button at the top. On phones the tabs sit in a bar at the bottom of the screen. The tabs never change; Home is where the app puts what matters right now. The Days tab shows a count of nights that need makers, and the Packing tab a count of items nobody's bringing.
+(An earlier version showed only Packing before the trip and only Groceries during it, with a switch inside each list. It was dropped because the extra switch made both pages feel cluttered.)
 
 ### 1. Home (the default screen)
 Changes with the trip's dates, so the most useful things are on top at each stage. Personal parts need the household picked on this device ("Who are you?").
@@ -45,9 +45,15 @@ One card per day, from check-in to checkout, in the order the day happens. (Dinn
 - **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
 
 ### 3. Packing
-- Category sub-tabs. Every new trip starts with Fun & games, Kitchen items, House items. "+ New category" adds others (Beach stuff, Kid stuff). Empty categories can be removed.
-- Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
-- Each tab shows a count of unclaimed items.
+Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlier versions had a tab per category; they were folded into one list with headings so people don't tap through tabs to find what still needs someone.) The household picker only shows here when this device hasn't picked a household yet; otherwise it's changed from Home ("Not you?").
+- **Everyone's list:** every shared item on one page, under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" adds others (Beach stuff, Kid stuff), and empty categories can be removed. Each heading shows a count of unclaimed items.
+  - A "Needs someone" filter shows only unclaimed items, across all categories. It's hidden when everything has someone. Home's links to the packing list open this view with the filter on.
+  - Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
+  - New items are added with a name and a category picker (it remembers the last category used).
+- **Our packing** (shown once a household is picked on this device): one checklist of everything that household is taking, with a "packed" checkbox on each item and "3 of 12 packed" at the top.
+  - **For the group:** shared items the household signed up for, plus "everyone brings their own" items. Packed checkmarks are saved per household, so partners on different phones see the same progress and other households don't see them.
+  - **Just for us:** items only that household needs (a pack'n'play, a baby monitor). Other households never see them in the app, in counts, or in their backups. They're stored with the trip like everything else, so they keep things out of everyone's way but aren't a place for secrets.
+  - Home's "You're bringing" card shows the packed progress with a link here. "Start a new trip from this one" copies each household's own list, unchecked.
 
 ### 4. Groceries
 A running list of what to buy, for a big grocery run or a quick stop. No claims and no store names: whoever goes shopping uses the list. Checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
@@ -104,11 +110,11 @@ Opened as plain links with the amount filled in. Verify each format still works 
 
 ## Data (one trip = everything below scoped to that trip)
 - trip: name, house name, address, start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), house info, edit PIN hash (optional)
-- households: name, color, adults, kids, kids' ages, food needs, payment handles
+- households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
 - dinners: date, makers, meal, drink
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
-- items: kind (packing or grocery), category (packing category; blank for groceries), name, claimed by (list), checked
+- items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), name, claimed by (list), checked (bought, or packed for personal items)
 - travel: household, mode, from, arrive date/time, depart date/time, note
 - expenses: item, amount, paid by, date, shares map, is house, installments, due dates
 - payments: from, to, amount, date, note, is house

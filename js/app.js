@@ -35,6 +35,8 @@ const nameOf=id=>id==='all'?'Everyone':id==='takeout'?'Takeout':(households().fi
 const colorOf=id=>{const i=households().findIndex(c=>c.id===id);return COLORS[(i<0?0:i)%COLORS.length]};
 const dotOf=id=>id==='all'||id==='takeout'?'':`<span class="dot" style="--c:${colorOf(id)}"></span>`;
 const chipOf=id=>`<span class="chip">${dotOf(id)}${esc(nameOf(id))}</span>`;
+/** A packing item the whole group sees. Household-only items (kind 'personal') and groceries are not. */
+const isShared=x=>x.kind!=='grocery'&&x.kind!=='personal';
 const whoArr=x=>Array.isArray(x.who)?x.who.filter(Boolean):x.who?[x.who]:[];
 function tripDays(){const a=pd(S.settings?.start),b=pd(S.settings?.end);if(!a||!b||b<a)return[];const out=[];for(let d=new Date(a);d<=b&&out.length<31;d.setDate(d.getDate()+1))out.push(iso(d));return out}
 const band=(title,c,sub)=>`<div class="band" style="--c:var(--${c})"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`;
@@ -151,28 +153,33 @@ function groupNeeds(){
   let h='';
   const nights=openNights();
   if(nights.length)h+=card(`<div class="m" style="margin-bottom:4px">${nights.length} ${plural(nights.length,'dinner')} still ${plural(nights.length,'needs','need')} makers</div>${nights.map(d=>`<div class="row" style="padding:6px 0"><div class="t">${fmtDay(d)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="makeit" data-d="${esc(d)}">We'll make it</button>`}</div></div>`).join('')}`);
-  const open=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).sort(byCreated);
-  if(open.length)h+=card(`<div class="m" style="margin-bottom:4px">${open.length} packing ${plural(open.length,'item')} nobody's bringing yet</div>${open.slice(0,5).map(x=>`<div class="row" style="padding:6px 0"><div class="t">${esc(x.item)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}</div></div>`).join('')}${open.length>5?`<a href="#packing">See all ${open.length}</a>`:''}`);
+  const open=S.items.filter(x=>isShared(x)&&!whoArr(x).length).sort(byCreated);
+  if(open.length)h+=card(`<div class="m" style="margin-bottom:4px">${open.length} packing ${plural(open.length,'item')} nobody's bringing yet</div>${open.slice(0,5).map(x=>`<div class="row" style="padding:6px 0"><div class="t">${esc(x.item)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}</div></div>`).join('')}${open.length>5?`<a href="#packing" data-act="goneeds">See all ${open.length}</a>`:''}`);
   const noTravel=households().filter(c=>c.id!==me&&!(S.travel.find(x=>x.id===c.id)||{}).arriveDate);
   if(noTravel.length)h+=card(`<div class="m">Still need to add travel</div><div class="t">${noTravel.map(c=>esc(c.name)).join(', ')}</div>`);
-  return h?sec('The group still needs','#packing','Packing list')+h:'';
+  return h?sec('The group still needs','#packing','Packing list').replace('<a href="#packing">','<a href="#packing" data-act="goneeds">')+h:'';
 }
 
 /** Before the trip: a short summary of what this household signed up for. */
 function yourPlans(){
   const hc=headcount(),needs=needsList(),a=S.travel.find(x=>x.id===me)||{},drive=(a.mode||'drive')==='drive';
   const nights=tripDays().filter(d=>dinnerOf(d).chef===me);
-  const bringing=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated);
-  const everyone=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes('all')).map(x=>x.item);
+  const bringing=S.items.filter(x=>isShared(x)&&whoArr(x).includes(me)).sort(byCreated);
+  const everyone=S.items.filter(x=>isShared(x)&&whoArr(x).includes('all')).map(x=>x.item);
   let h=sec('What you signed up for');
   for(const d of nights){const r=dinnerOf(d);
     h+=card(`<div class="m">Dinner · ${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Menu not set yet'}</div>${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}`)}
   if(!nights.length)h+=card(`<div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#days">See the days</a>':''}</div>`);
-  h+=card(bringing.length?`<div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${bringing.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div>${everyone.length?`<div class="hint" style="margin-top:6px">Everyone brings their own: ${everyone.map(esc).join(', ')}.</div>`:''}`:'<div class="m">You haven\'t signed up to bring anything yet. <a href="#packing">Packing list</a></div>');
+  h+=card(bringing.length?`<div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${bringing.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div>${everyone.length?`<div class="hint" style="margin-top:6px">Everyone brings their own: ${everyone.map(esc).join(', ')}.</div>`:''}${packedLine()}`:'<div class="m">You haven\'t signed up to bring anything yet. <a href="#packing">Packing list</a></div>'+packedLine());
   if(a.arriveDate)h+=card(`<div class="m">Getting there</div><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${drive?'Getting in':'Landing'} ${fmtDay(a.arriveDate)}${a.arriveTime?', '+fmtTime(a.arriveTime):''}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div>`);
   return h;
 }
 
+/** Home: "3 of 12 packed", with a link to the household's packing checklist. */
+function packedLine(){
+  const{total,done}=ourPackingItems();
+  return total?`<div class="m" style="margin-top:8px">${done} of ${total} packed · <a href="#packing" data-act="gotours">Our packing</a></div>`:`<div class="m" style="margin-top:8px"><a href="#packing" data-act="gotours">Our packing</a>: a checklist for your household, including things only you need.</div>`;
+}
 /** During the trip: door code and wifi, first thing. */
 function houseQuick(){
   if(readOnly&&pinState!=='none')return '';
@@ -333,41 +340,60 @@ function ideasList(){
 }
 
 /* ---------- Packing & Groceries ---------- */
-const unclaimedPacking=()=>S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).length;
-/** A two-button switch at the top of both lists. The one that matters now comes first:
-    Packing before the trip, Groceries during it. */
-function listSwitch(current){
-  const order=tripPhase()==='before'?['packing','groceries']:['groceries','packing'];
-  const label={packing:'Packing',groceries:'Groceries'};
-  const n={packing:unclaimedPacking(),groceries:S.items.filter(x=>x.kind==='grocery'&&!x.got).length};
-  return `<div class="seg listswitch" role="group" aria-label="Lists">${order.map(k=>`<button data-act="golist" data-v="${k}" class="${k===current?'on':''}" aria-pressed="${k===current}">${label[k]}${n[k]?` <span class="cnt${k==='packing'?'':' n'}">${n[k]}</span>`:''}</button>`).join('')}</div>`;
-}
+const unclaimedPacking=()=>S.items.filter(x=>isShared(x)&&!whoArr(x).length).length;
 function grouped(list){const order=[],m={};for(const x of list){const g=(x.group||'').trim()||'Other';if(!m[g]){m[g]=[];order.push(g)}m[g].push(x)}return order.map(g=>[g,m[g]])}
 const byCreated=(a,b)=>(a.createdAt||0)-(b.createdAt||0);
 const DEF_CATS=['Fun & games','Kitchen items','House items'];
 function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings.packGroups.length?S.settings.packGroups:DEF_CATS;const out=[...base];
-  S.items.forEach(x=>{if(x.kind!=='grocery'){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
-let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}
+  S.items.forEach(x=>{if(isShared(x)){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
+/* Packing has two views:
+   - Our packing: this household's checklist (see "Our packing" below).
+   - Everyone's list: every shared item on one page, under category headings, with a
+     "Needs someone" filter. New items are added with a category picker. */
+let packView='ours',packNeeds=false;try{packView=localStorage.getItem('tp:packView')||'ours'}catch(e){}
+let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}  // the category new items go into
 let addingCat=false,pendingEditArr=null;
 function vPacking(){
-  let h=banner()+listSwitch('packing');const list=S.items.filter(x=>x.kind!=='grocery').sort(byCreated),cats=packCats();
-  const tab=cats.includes(packTab)?packTab:cats[0];
-  const inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g),openIn=g=>inCat(g).filter(x=>!whoArr(x).length).length;
-  const open=list.filter(x=>!whoArr(x).length).length;
-  h+=band('Packing list','blu',open?`${open} item${open===1?'':'s'} still need${open===1?'s':''} someone. Tap "I'll bring it" to claim.`:'Everything has someone bringing it.');
-  h+=meBar();
-  h+=`<div class="ptabs" role="tablist" aria-label="Packing categories">${cats.map(g=>{const n=openIn(g);return`<button role="tab" aria-selected="${g===tab}" class="${g===tab?'on':''}" data-act="ptab" data-g="${esc(g)}">${esc(g)}${n?` <span class="cnt">${n}</span>`:''}</button>`}).join('')}${readOnly?'':`<button class="newcat" data-act="newcat">+ New category</button>`}</div>`;
-  if(addingCat&&!readOnly)h+=`<form class="add" id="catf" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="catName" aria-label="New category name" placeholder="New category name" required><button class="b small" type="submit">Add category</button><button type="button" class="b ghost small" data-act="cancelcat">Cancel</button></form>`;
-  const items=inCat(tab);
-  for(const x of items){const w=whoArr(x),mine=me&&w.includes(me);
-    h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
-  if(!items.length)h+=`<p class="empty">Nothing in ${esc(tab)} yet.</p>`;
-  if(!readOnly){h+=`<form class="add" data-kind="packing" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New item for ${esc(tab)}" placeholder="Add to ${esc(tab)}" required><input type="hidden" name="group" value="${esc(tab)}"><button class="b small" type="submit">Add</button></form>`;
-    if(!items.length&&cats.length>1)h+=`<div class="bar"><button class="b ghost small" data-act="rmcat" data-g="${esc(tab)}">Remove the ${esc(tab)} category</button></div>`}
+  let h=banner();
+  const knowMe=me&&households().some(c=>c.id===me),view=knowMe&&packView==='ours'?'ours':'all';
+  if(!knowMe)h+=meBar();  // once a household is picked, "Not you?" on Home changes it
+  if(knowMe){
+    const o=ourPackingItems(),unpacked=o.total-o.done,open=unclaimedPacking();
+    h+=`<div class="seg listswitch" role="group" aria-label="Packing views"><button data-act="packview" data-v="ours" class="${view==='ours'?'on':''}" aria-pressed="${view==='ours'}">Our packing${unpacked?` <span class="cnt n">${unpacked}</span>`:''}</button><button data-act="packview" data-v="all" class="${view==='all'?'on':''}" aria-pressed="${view==='all'}">Everyone's list${open?` <span class="cnt">${open}</span>`:''}</button></div>`;
+  }
+  return h+(view==='ours'?ourPacking():everyonesList());
+}
+function everyonesList(){
+  const list=S.items.filter(isShared).sort(byCreated),cats=packCats();
+  const open=list.filter(x=>!whoArr(x).length).length,inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g);
+  let h=band('Everyone\'s list','blu',open?`${open} ${plural(open,'item')} still ${plural(open,'needs','need')} someone. Tap "I'll bring it" to claim.`:'Everything has someone bringing it.');
+  if(!open)packNeeds=false;  // nothing to filter for, so no filter
+  if(open)h+=`<div class="seg listswitch" role="group" aria-label="Show"><button data-act="packneeds" data-v="0" class="${packNeeds?'':'on'}" aria-pressed="${!packNeeds}">Everything</button><button data-act="packneeds" data-v="1" class="${packNeeds?'on':''}" aria-pressed="${packNeeds}">Needs someone${open?` <span class="cnt">${open}</span>`:''}</button></div>`;
+  for(const g of cats){
+    const all=inCat(g),items=packNeeds?all.filter(x=>!whoArr(x).length):all,n=all.filter(x=>!whoArr(x).length).length;
+    if(packNeeds&&!items.length)continue;
+    h+=`<div class="grp">${esc(g)}${n?` <span class="cnt">${n}</span>`:''}</div>`;
+    for(const x of items){const w=whoArr(x),mine=me&&w.includes(me);
+      h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
+    if(!all.length)h+=`<div class="row"><div class="m blank">Nothing here yet.</div><div class="a">${readOnly||cats.length<2?'':`<button class="b ghost small" data-act="rmcat" data-g="${esc(g)}">Remove</button>`}</div></div>`;
+  }
+  if(!readOnly){
+    const addTo=cats.includes(packTab)?packTab:cats[0];
+    h+=`<form class="add packadd" data-kind="packing"><input name="item" aria-label="New item" placeholder="Add an item" required><select name="group" id="packCat" class="g" aria-label="Category">${cats.map(g=>`<option ${g===addTo?'selected':''}>${esc(g)}</option>`).join('')}</select><button class="b small" type="submit">Add</button></form>`;
+    h+=addingCat?`<form class="add" id="catf" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="catName" aria-label="New category name" placeholder="New category name" required><button class="b small" type="submit">Add category</button><button type="button" class="b ghost small" data-act="cancelcat">Cancel</button></form>`:'<div class="bar"><button class="b ghost small" data-act="newcat">+ New category</button></div>';
+  }
   return h;
 }
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='packview'){packView=b.dataset.v;try{localStorage.setItem('tp:packView',packView)}catch(e){}render()}
+  else if(a==='packneeds'){packNeeds=b.dataset.v==='1';render()}
+  else if(a==='goneeds'){packView='all';packNeeds=true}  // Home's "See all"; the link then opens Packing
+});
+// Remember the category picked for new items.
+document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});
 function vGroceries(){
-  let h=banner()+listSwitch('groceries');const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
+  let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
   h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
   for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)])
     h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`;
@@ -523,7 +549,7 @@ function renderQ(){
   if(s==='travel')b=`<h2>How are you getting there?</h2><p class="lead">So everyone knows when to expect you.</p><div class="pick"><button data-act="qmode" data-m="drive" class="${Q.mode==='drive'?'on':''}">Driving</button><button data-act="qmode" data-m="fly" class="${Q.mode==='fly'?'on':''}">Flying</button></div><div class="grid">${Q.mode==='drive'?`<label>Driving from<input id="qFrom" value="${esc(Q.from)}"></label>`:''}<div class="two"><label>${Q.mode==='fly'?'Landing':'Getting in'}<input id="qADate" type="date" value="${esc(Q.aDate)}"></label><label>Around what time?<input id="qATime" type="time" value="${esc(Q.aTime)}"></label><label>${Q.mode==='fly'?'Flying out':'Heading home'}<input id="qLDate" type="date" value="${esc(Q.lDate)}"></label><label>Time<input id="qLTime" type="time" value="${esc(Q.lTime)}"></label></div><label>Anything else? <span class="hint">optional</span><input id="qNote" value="${esc(Q.note)}"></label></div>`;
   if(s==='dinner'){const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef);
     b=`<h2>Want to make a dinner?</h2><p class="lead">${open.length?'These nights still need makers. Pick one, or skip this.':'Every night already has makers. Nice. Skip ahead.'}</p><div class="pick">${open.map(d=>`<button data-act="qnight" data-d="${d}" class="${Q.nights.includes(d)?'on':''}">${fmtDay(d)}</button>`).join('')}</div>${open.length?`<label>What might you make? <span class="hint">optional</span><input id="qMeal" value="${esc(Q.meal)}"></label>`:''}`}
-  if(s==='items'){const items=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length);const groups=grouped(items);
+  if(s==='items'){const items=S.items.filter(x=>isShared(x)&&!whoArr(x).length);const groups=grouped(items);
     b=`<h2>What can you bring?</h2><p class="lead">${items.length?'Nobody has claimed these yet. Tap anything you can cover.':'Everything is already claimed. You can add more later under Packing.'}</p>${groups.map(([g,its])=>`<div class="gh">${esc(g)}</div><div class="pick">${its.map(x=>`<button data-act="qclaim" data-id="${esc(x.id)}" class="${Q.claims.includes(x.id)?'on':''}">${esc(x.item)}</button>`).join('')}</div>`).join('')}`}
   if(s==='pay')b=`<h2>How do you like to get paid?</h2><p class="lead">When someone owes you, they'll get a button that opens the app with the amount filled in. Add any you use.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="qp_${k}" value="${esc(Q.pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div>`;
   if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can vote them up. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}">`).join('')}</div>`;
@@ -553,9 +579,7 @@ function render(){
   const s=S.settings||{},name=s.name||'Trip Planner';$('#tripName').textContent=name;document.title=name;
   const when=fmtRange(s.start,s.end);
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
-  // Before the trip the bar shows Packing; from the first day on it shows Groceries (see CSS: body[data-phase]).
-  const phase=tripPhase(),listTab=phase==='before'?'packing':'groceries';document.body.dataset.phase=phase;
-  const tab=['balances','house','expenses','payments'].includes(view)?'money':['packing','groceries'].includes(view)?listTab:view;
+  const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
   {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days]').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
   {const n=unclaimedPacking();$('#tabs a[data-v=packing]').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
@@ -626,7 +650,6 @@ document.addEventListener('click',async ev=>{
   else if(a==='editcrew'){editCrew=true;render();$('#cAd')?.focus()}
   else if(a==='cancelcrew'){editCrew=false;render()}
   else if(a==='copy'){const v=b.dataset.v||'';try{await navigator.clipboard.writeText(v);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1500)}catch(e){alertNote('Copy didn\'t work here. It\'s: '+v)}}
-  else if(a==='ptab'){packTab=b.dataset.g;try{localStorage.setItem('packTab',packTab)}catch(e){}render()}
   else if(a==='newcat'){addingCat=true;render();$('#catName')?.focus()}
   else if(a==='cancelcat'){addingCat=false;render()}
   else if(a==='rmcat'){const g=b.dataset.g,key='cat'+g;if(armed!==key){armed=key;b.textContent='Tap again to remove '+g;return}armed=null;const cats=packCats().filter(x=>x!==g);packTab=cats[0]||'';await saveSettings({...S.settings,packGroups:cats})}
@@ -769,7 +792,6 @@ document.addEventListener('click',async ev=>{
   else if(a==='quickexp'){nextDraft=blankDraft();location.hash='#expenses'}
   else if(a==='jumphouse'){ev.preventDefault();document.getElementById('houseinfo')?.scrollIntoView({behavior:'smooth'})}
   else if(a==='reloadapp'){reloadForUpdate()}
-  else if(a==='golist'){location.hash='#'+b.dataset.v}
   else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
 });
@@ -791,6 +813,45 @@ document.addEventListener('submit',async ev=>{
   const btn=ev.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
   try{created=await backend.createTrip(settings);remember(created,settings);renderHome();window.scrollTo(0,0)}
   catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Check your connection and try again.')}
+});
+
+/* ---------- Our packing: one checklist for a household ----------
+   "For the group": shared items this household signed up for, plus "everyone brings their own".
+     Packed checkmarks are kept in the household's profile (profiles[id].packed = [item ids]),
+     so both partners see the same progress, and other households don't see them.
+   "Just for us": items with kind 'personal' and owner = the household. Other households never
+     see them in the app. They're stored with the trip like everything else, so they aren't
+     secret from someone digging through a backup; they're just kept out of everyone else's way. */
+/** Can this device see this item? Everything except other households' "just for us" items. */
+const visibleItem=x=>x.kind!=='personal'||x.owner===me;
+const packedIds=()=>new Set(Array.isArray(profOf(me).packed)?profOf(me).packed:[]);
+function ourPackingItems(){
+  const pk=packedIds();
+  const group=S.items.filter(x=>isShared(x)&&(whoArr(x).includes(me)||whoArr(x).includes('all'))).sort(byCreated).map(x=>({x,packed:pk.has(x.id),own:false}));
+  const own=S.items.filter(x=>x.kind==='personal'&&x.owner===me).sort(byCreated).map(x=>({x,packed:!!x.got,own:true}));
+  return{group,own,total:group.length+own.length,done:[...group,...own].filter(i=>i.packed).length};
+}
+function ourPacking(){
+  const{group,own,total,done}=ourPackingItems();
+  let h=band('Our packing','blu',total?`${done} of ${total} packed. Check things off as they go in the car.`:'Everything your household is bringing, in one place.');
+  const row=i=>`<div class="row" style="padding:0"><label class="chk${i.packed?' got':''}" style="border:0"><input type="checkbox" data-act="${i.own?'got':'packed'}" data-id="${esc(i.x.id)}" ${i.packed?'checked':''} ${readOnly?'disabled':''} aria-label="Packed: ${esc(i.x.item)}"><span>${esc(i.x.item)}${!i.own&&whoArr(i.x).includes('all')?' <span class="hint">everyone brings their own</span>':''}</span></label><div class="a">${i.own&&!readOnly?`<button class="x" data-act="del" data-col="items" data-id="${esc(i.x.id)}" aria-label="Remove ${esc(i.x.item)}">×</button>`:''}</div></div>`;
+  h+='<div class="grp">For the group</div>'+(group.length?group.map(row).join(''):'<p class="empty">Nothing yet. Tap "I\'ll bring it" on anything in the other tabs.</p>');
+  h+='<div class="grp">Just for us</div><p class="hint" style="margin:6px 2px">Only your household sees these in the app. Handy for things like a pack\'n\'play or a baby monitor.</p>';
+  h+=own.map(row).join('');
+  if(!readOnly)h+='<form class="add" id="ownf" style="grid-template-columns:minmax(0,1fr) auto"><input id="ownItem" aria-label="Add something just for your household" placeholder="Add something just for us" maxlength="80" required><button class="b small" type="submit">Add</button></form>';
+  return h;
+}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='packed'){if(!me||readOnly)return;const p=profOf(me),cur=Array.isArray(p.packed)?p.packed:[];
+    const next=b.checked?[...new Set([...cur,b.dataset.id])]:cur.filter(id=>id!==b.dataset.id);
+    await store.put('profiles',me,{...strip(p),packed:next})}
+  else if(a==='gotours'){packView='ours';try{localStorage.setItem('tp:packView','ours')}catch(e){}}  // the link then opens Packing
+});
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id!=='ownf')return;
+  const item=$('#ownItem').value.trim();if(!item||!me)return;
+  await store.put('items',newId(),{item,kind:'personal',owner:me,group:'',who:[],got:false,createdAt:Date.now()});
 });
 
 /* ---------- Music ----------
@@ -857,7 +918,7 @@ function setupExtras(){
     if(practice)h+='<p class="hint">The edit PIN works once Trip Planner is connected to the shared database.</p>';
     else h+=`<form class="box" id="pinset"><label>${pinState==='ok'?'New PIN':'Choose a PIN'} <span class="hint">6 to 12 digits. Share it only with people who should make changes.</span><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">${pinState==='ok'?'Change PIN':'Turn on edit PIN'}</button>${pinState==='ok'?'<button type="button" class="b ghost small" data-act="pinoff">Turn off edit PIN</button>':''}</div></form>`;
   }
-  h+=band('Start a new trip from this one','lav','Copies the households, their details, and the packing list with nobody signed up. Leaves out money, meals, plans, travel and house info.');
+  h+=band('Start a new trip from this one','lav','Copies the households, their details, the packing list with nobody signed up, and each household\'s own packing list, all unchecked. Leaves out money, meals, plans, travel and house info.');
   h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" required maxlength="80"></label><label>House name <span class="hint">optional</span><input id="cpPlace" maxlength="80" value="${esc(S.settings?.place||'')}"></label><div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
   h+=band('Back up','lav','Download everything in this trip. CSV opens in Excel, Numbers or Google Sheets. JSON is a complete copy for safekeeping.');
   h+='<div class="bar"><button class="b ghost small" data-act="exportcsv">Download CSV</button><button class="b ghost small" data-act="exportjson">Download JSON</button></div>';
@@ -871,7 +932,7 @@ function download(name,type,text){
 const fileBase=()=>((S.settings?.name||'trip').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'trip')+'-'+today();
 function tripJson(){
   const out={exportedFrom:'Trip Planner',exportedAt:new Date().toISOString(),settings:S.settings};
-  for(const c of backend.COLLECTIONS.slice(1))out[c]=S[c];
+  for(const c of backend.COLLECTIONS.slice(1))out[c]=c==='items'?S.items.filter(visibleItem):S[c];
   return JSON.stringify(out,null,2);
 }
 /** One spreadsheet cell. Text that a spreadsheet could run as a formula gets a leading ' so it stays text. */
@@ -891,8 +952,8 @@ function tripCsv(){
     rows.push(['Dinner',d.id,d.dinner||'',d.chef?nameOf(d.chef):'','',d.drink?'Drink: '+d.drink:'']);
   for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
   for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'Votes: '+voteArr(x).length:''])]);
-  for(const x of [...S.items].sort(byCreated))
-    rows.push([x.kind==='grocery'?'Grocery':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([x.kind!=='grocery'?x.group:'',x.got?'Done':''])]);
+  for(const x of [...S.items].filter(visibleItem).sort(byCreated))
+    rows.push([x.kind==='grocery'?'Grocery':x.kind==='personal'?'Packing (just us)':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([isShared(x)?x.group:'',x.got?'Done':''])]);
   for(const a of S.travel)
     rows.push(['Travel',a.arriveDate||'',a.mode==='fly'?'Flying':'Driving',nameOf(a.id),'',join([a.from?'From '+a.from:'',a.arriveTime?'Arrives '+fmtTime(a.arriveTime):'',a.departDate?'Leaves '+a.departDate+(a.departTime?' '+fmtTime(a.departTime):''):'',a.note])]);
   return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
@@ -930,8 +991,9 @@ document.addEventListener('submit',async ev=>{
     const hs=households().map(c=>({id:c.id,name:c.name})),ids=hs.map(c=>c.id);
     const settings={name,place,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{}};
     const docs=[
-      ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>({c:'profiles',i:p.id,d:strip(p)})),
-      ...S.items.filter(x=>x.kind!=='grocery').map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'packing',group:x.group||'',who:whoArr(x).includes('all')?['all']:[],got:false,createdAt:x.createdAt||Date.now()}})),
+      ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>{const{packed,...rest}=strip(p);return{c:'profiles',i:p.id,d:rest}}),
+      ...S.items.filter(x=>x.kind==='personal'&&ids.includes(x.owner)).map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'personal',owner:x.owner,group:'',who:[],got:false,createdAt:x.createdAt||Date.now()}})),
+      ...S.items.filter(x=>isShared(x)).map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'packing',group:x.group||'',who:whoArr(x).includes('all')?['all']:[],got:false,createdAt:x.createdAt||Date.now()}})),
     ];
     const btn=f.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
     try{const secret=await backend.createTrip(settings,docs);remember(secret,settings);created=secret;location.hash=''}

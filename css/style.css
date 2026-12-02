@@ -212,9 +212,11 @@ body.home #tabs,body.home .setup{display:none}
 .plrow .plSpotify,.plrow .plApple{grid-column:1/-1}
 /* No divider above the first plan in a card. */
 .mcard .iitem:first-child{border-top:0}
-/* Only one of Packing and Groceries is in the tab bar at a time. */
-body[data-phase=before] #tabs a[data-v=groceries],body:not([data-phase=before]) #tabs a[data-v=packing]{display:none}
 .listswitch{display:flex;width:100%;max-width:360px;margin:0 0 14px}
 .listswitch button{flex:1}
 .listswitch .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--ros);color:var(--pays);font-size:12px;line-height:20px;text-align:center}
 .listswitch .cnt.n{background:var(--line);color:var(--soft)}
+/* "Our packing" tab stands apart from the shared categories. */
+.ptabs button.ours{border-color:var(--act);color:var(--act)}
+.ptabs button.ours.on{color:var(--ink)}
+.grp .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--ros);color:var(--pays);font-size:12px;line-height:20px;text-align:center}
