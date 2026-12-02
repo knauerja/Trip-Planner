@@ -866,5 +866,10 @@ document.addEventListener('submit',async ev=>{
   }
 });
 
+// While someone is typing, hide the bottom tab bar on phones so it doesn't sit on top of the keyboard.
+const isField=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]),textarea,select');
+document.addEventListener('focusin',e=>{if(isField(e.target))document.body.classList.add('typing')});
+document.addEventListener('focusout',e=>{if(!isField(e.relatedTarget))document.body.classList.remove('typing')});
+
 window.addEventListener('hashchange',route);
 route();

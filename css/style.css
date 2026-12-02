@@ -184,3 +184,24 @@ body.home #tabs,body.home .setup,body.home #plWrap{display:none}
 .dinblk{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start;padding:10px 0 2px;margin-top:8px;border-top:1px solid var(--line)}
 .dinblk .tm{font-size:13px;font-weight:700;color:var(--soft);padding-top:2px}
 .dinblk .t{font-weight:600}
+/* Phones: the tabs sit in a bar along the bottom of the screen, within thumb reach.
+   Wider screens keep them at the top. */
+@media (max-width:700px){
+  .top{padding-bottom:12px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;
+    padding:6px max(6px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-right));
+    background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -2px 12px #0000000f}
+  .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:6px 2px;
+    border-radius:12px;font-size:13px;line-height:1.1;text-align:center;background:none;white-space:nowrap}
+  /* A colored dot marks each section, filled in for the tab you're on. */
+  .tabs a::before{content:"";width:22px;height:6px;border-radius:3px;background:var(--c)}
+  .tabs a.on{background:var(--c);box-shadow:none}
+  .tabs a.on::before{background:var(--ink);opacity:.5}
+  .tabs .cnt{position:absolute;transform:translate(18px,-14px);min-width:18px;line-height:18px;font-size:11px;padding:0 5px;margin:0}
+  .tabs a{position:relative}
+  /* Room at the bottom of the page so the bar never covers the last thing. */
+  body:not(.home) .wrap.foot{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* While typing, hide the bar so it doesn't ride up on top of the keyboard. */
+  body.typing .tabs{display:none}
+}
+@media (max-width:340px){.tabs a{font-size:12px}}
