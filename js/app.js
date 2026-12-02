@@ -214,10 +214,13 @@ function todayPlans(){
   return sec('Today\'s plans','#days','All days')+card(inner);
 }
 
-/** During the trip: the grocery list and adding an expense, one tap away. */
+/** During the trip: add to the grocery list right here, see where it went, or open the list. */
+let homeGroAdded='';  // the last item added from Home, for the "Added Limes to Produce" line
 function shopAndSpend(){
   const left=S.items.filter(x=>x.kind==='grocery'&&!x.got).length;
-  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div><div class="bar" style="margin:8px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
+  const add=readOnly?'':`<form class="add homegro" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input name="item" aria-label="Add to the grocery list" placeholder="Add to the grocery list" maxlength="80" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
+  const added=homeGroAdded?`<div class="m" style="margin-top:6px">Added ${esc(homeGroAdded)} to ${esc(sectionLabel(sectionOf({item:homeGroAdded})))}.</div>`:'';
+  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div>${add}${added}<div class="bar" style="margin:10px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
 }
 
 /** After the trip: what's left to do once everyone's square. */
@@ -397,6 +400,7 @@ document.addEventListener('click',ev=>{
   else if(a==='packfilter'){packFilter=b.dataset.v;render()}
   else if(a==='goneeds'){packView='all';packFilter='needs'}  // Home's "See all"; the link then opens Packing
 });
+document.addEventListener('submit',ev=>{if(ev.target.classList.contains('homegro'))homeGroAdded=ev.target.querySelector('[name=item]').value.trim()},true);
 // Remember the category picked for new items.
 document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});
 /* ---------- Grocery sections ----------
@@ -770,7 +774,7 @@ function route(){
   if(ALIAS[v]==='days'||v==='days')daysTab=DAYS_TAB[v]||'days';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();

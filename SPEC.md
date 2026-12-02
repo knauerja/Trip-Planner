@@ -33,7 +33,7 @@ Changes with the trip's dates, so the most useful things are on top at each stag
   - **The group still needs:** nights without makers (with "We'll make it"), packing items nobody's bringing (first five, with "I'll bring it"), households that haven't added travel.
   - **What you signed up for:** their dinner nights (with headcount and food needs), what they're bringing, their travel.
   - **Your crew** (editable) and **House info**.
-- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with buttons for the list and "+ Add an expense"; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
+- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and buttons for the list and "+ Add an expense"; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
 - **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
 
 ### 2. Days
