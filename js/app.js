@@ -5,6 +5,7 @@
 // publishes the site (.github/workflows/deploy.yml), so phones never mix old and new files.
 import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js?v=__VERSION__';
 import * as backend from './store.js?v=__VERSION__';
+import { SECTIONS, SECTION_KEYS, guessSection, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -398,16 +399,50 @@ document.addEventListener('click',ev=>{
 });
 // Remember the category picked for new items.
 document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});
+/* ---------- Grocery sections ----------
+   Items are shown under store sections (Produce, Dairy & eggs, ...) so the list follows the
+   store. Each item's section comes from, in order:
+     1. a section someone picked for this item (item.section),
+     2. what the trip learned when someone moved an item with this name before
+        (settings.grocerySections: { "liquid iv": "drinks" }),
+     3. the built-in word list in js/grocery.js.
+   Checked items move to "In the cart" at the bottom. */
+let editGro=null;
+function sectionOf(x){
+  if(SECTION_KEYS.includes(x.section))return x.section;
+  const learned=(S.settings?.grocerySections||{})[normalizeItem(x.item)];
+  return SECTION_KEYS.includes(learned)?learned:guessSection(x.item);
+}
+function groRow(x){
+  if(editGro===x.id&&!readOnly){const sec=sectionOf(x);
+    return `<form class="box groedit" data-id="${esc(x.id)}" style="margin:6px 0"><label>Item<input id="geName" value="${esc(x.item)}" maxlength="80" required></label><label>Section<select id="geSec">${SECTIONS.map(([k,l])=>`<option value="${k}" ${k===sec?'selected':''}>${esc(l)}</option>`).join('')}</select></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelgro">Cancel</button><button type="button" class="b danger small" data-act="del" data-col="items" data-id="${esc(x.id)}">Remove</button></div></form>`}
+  return `<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="b ghost small" data-act="editgro" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.item)}">Edit</button>`}</div></div>`;
+}
 function vGroceries(){
-  let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
-  h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
-  for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)])
-    h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`;
-  if(!list.length)h+='<p class="empty">No groceries yet.</p>';
+  let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got),cart=list.filter(x=>x.got);
+  h+=band('Grocery list','pnk',list.length?`${left.length} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
   if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New grocery item" placeholder="Add a grocery item" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
-  if(list.some(x=>x.got)&&!readOnly)h+='<div class="bar"><button class="b ghost small" data-act="cleargot">Clear checked items</button></div>';
+  for(const[key,label] of SECTIONS){const items=left.filter(x=>sectionOf(x)===key);if(items.length)h+=`<div class="grp">${esc(label)}</div>`+items.map(groRow).join('')}
+  if(cart.length){h+='<div class="grp">In the cart</div>'+cart.map(groRow).join('');if(!readOnly)h+='<div class="bar"><button class="b ghost small" data-act="cleargot">Clear checked items</button></div>'}
+  if(!list.length)h+='<p class="empty">No groceries yet.</p>';
   return h;
 }
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='editgro'){editGro=b.dataset.id;render();$('#geName')?.focus()}
+  else if(a==='cancelgro'){editGro=null;render()}
+});
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;if(!f.classList.contains('groedit'))return;
+  const x=S.items.find(i=>i.id===f.dataset.id);if(!x)return;
+  const name=$('#geName').value.trim(),sec=$('#geSec').value;if(!name)return;
+  const moved=sec!==sectionOf(x);
+  editGro=null;
+  await store.put('items',x.id,{...strip(x),item:name,section:sec});
+  // Remember the move for the whole trip, so the next item with this name goes there too.
+  if(moved||sec!==guessSection(name)){const learned={...(S.settings?.grocerySections||{})};learned[normalizeItem(name)]=sec;await saveSettings({...S.settings,grocerySections:learned})}
+  render();
+});
 
 /* ---------- Getting there ---------- */
 /** The Travel sub-tab of Days: everyone's travel details, sorted by arrival. */
@@ -601,9 +636,9 @@ const store={
 };
 function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else just removed that, so your change wasn\'t saved.':String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
-const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -735,7 +770,7 @@ function route(){
   if(ALIAS[v]==='days'||v==='days')daysTab=DAYS_TAB[v]||'days';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();
@@ -959,7 +994,7 @@ function tripCsv(){
   for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
   for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'Votes: '+voteArr(x).length:''])]);
   for(const x of [...S.items].filter(visibleItem).sort(byCreated))
-    rows.push([x.kind==='grocery'?'Grocery':x.kind==='personal'?'Packing (just us)':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([isShared(x)?x.group:'',x.got?'Done':''])]);
+    rows.push([x.kind==='grocery'?'Grocery':x.kind==='personal'?'Packing (just us)':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([isShared(x)?x.group:x.kind==='grocery'?sectionLabel(sectionOf(x)):'',x.got?'Done':''])]);
   for(const a of S.travel)
     rows.push(['Travel',a.arriveDate||'',a.mode==='fly'?'Flying':'Driving',nameOf(a.id),'',join([a.from?'From '+a.from:'',a.arriveTime?'Arrives '+fmtTime(a.arriveTime):'',a.departDate?'Leaves '+a.departDate+(a.departTime?' '+fmtTime(a.departTime):''):'',a.note])]);
   return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
@@ -995,7 +1030,7 @@ document.addEventListener('submit',async ev=>{
     const name=$('#cpName').value.trim(),place=$('#cpPlace').value.trim(),start=$('#cpStart').value,end=$('#cpEnd').value;
     if(!name)return;if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
     const hs=households().map(c=>({id:c.id,name:c.name})),ids=hs.map(c=>c.id);
-    const settings={name,place,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{}};
+    const settings={name,place,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{},grocerySections:S.settings?.grocerySections||{}};
     const docs=[
       ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>{const{packed,...rest}=strip(p);return{c:'profiles',i:p.id,d:rest}}),
       ...S.items.filter(x=>x.kind==='personal'&&ids.includes(x.owner)).map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'personal',owner:x.owner,group:'',who:[],got:false,createdAt:x.createdAt||Date.now()}})),

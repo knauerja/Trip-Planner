@@ -14,7 +14,7 @@ A free, open source planner for a group vacation in a shared rental house: meals
 | Home | Changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
 | Days | One card per day: who's arriving, what's planned, and who's making dinner. Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
 | Packing | Two views: Our packing (your household's checklist, with packed checkboxes and items only your household sees) and Everyone's list (who's bringing what, by category, with a Needs someone filter) |
-| Groceries | One running list of what to buy, checked off at the store |
+| Groceries | One running list of what to buy, sorted automatically into store sections (Produce, Dairy & eggs, ...), checked off at the store |
 | Money | Expenses, payments, who owes who, and the house payment plan |
 | Trip setup | Dates, music, house info, households, edit PIN, copy a trip, backups |
 
@@ -78,6 +78,7 @@ It's plain HTML, CSS and JavaScript with no build step and no dependencies.
 | `css/style.css` | How it looks |
 | `js/app.js` | The screens and what happens when you tap things |
 | `js/money.js` | All the money math |
+| `js/grocery.js` | Grocery sections and the word list that sorts items into them |
 | `js/store.js` | Saving and loading (Supabase, or practice mode) |
 | `config.js` | Your Supabase address and public key |
 | `manifest.webmanifest`, `icons/` | The home screen icon and the picture shown when a link is pasted into a text |

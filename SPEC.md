@@ -56,7 +56,13 @@ Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlie
   - Home's "You're bringing" card shows the packed progress with a link here. "Start a new trip from this one" copies each household's own list, unchecked.
 
 ### 4. Groceries
-A running list of what to buy, for a big grocery run or a quick stop. No claims and no store names: whoever goes shopping uses the list. Checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
+A running list of what to buy, for a big grocery run or a quick stop. No claims and no store names: whoever goes shopping uses the list. (Earlier versions had a separate Bulk buys list; one list is simpler.)
+- "Add a grocery item" at the top.
+- Items are grouped under store sections, in roughly the order you walk a store: Produce, Bakery & bread, Deli, Meat & seafood, Dairy & eggs, Frozen, Pantry, Snacks, Drinks, Beer wine & spirits, Household, Baby & personal care, Other. Empty sections are hidden.
+- **Sorting is automatic:** a built-in word list (js/grocery.js, several hundred common grocery words, brands and two-word names like "peanut butter") picks each item's section on the phone itself. No internet or AI. Plurals, capitals, accents and punctuation don't matter. Anything unrecognized goes to Other.
+- **Edit** on each row renames the item, moves it to another section, or removes it. Tapping the row itself checks it off, so a mis-tap at the store never opens the editor.
+- **The trip learns:** moving an item remembers its name and section for the whole trip, so the next item with that name goes there too. "Start a new trip from this one" keeps what was learned.
+- Checked items move to "In the cart" at the bottom, then "Clear checked items."
 
 ### 5. Money
 Sub-tabs: Who owes who, House, Expenses, Payments.
@@ -109,12 +115,12 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
 
 ## Data (one trip = everything below scoped to that trip)
-- trip: name, house name, address, start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), house info, edit PIN hash (optional)
+- trip: name, house name, address, start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
 - dinners: date, makers, meal, drink
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
-- items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), name, claimed by (list), checked (bought, or packed for personal items)
+- items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)
 - travel: household, mode, from, arrive date/time, depart date/time, note
 - expenses: item, amount, paid by, date, shares map, is house, installments, due dates
 - payments: from, to, amount, date, note, is house
