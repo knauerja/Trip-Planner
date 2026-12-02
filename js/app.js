@@ -118,6 +118,7 @@ function vMine(){
   h+=`<div class="sec"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
   return h+homeScreenTip();
 }
+const tripLink=()=>location.origin+location.pathname+'#'+trip;
 /** On phones, a one-time tip about adding the trip to the home screen. */
 function homeScreenTip(){
   let hidden=false;try{hidden=localStorage.getItem('tp:hidetip')==='1'}catch(e){}
@@ -125,7 +126,7 @@ function homeScreenTip(){
   if(hidden||standalone||!matchMedia('(pointer: coarse)').matches)return'';
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const how=ios?'In Safari, tap the Share button, then "Add to Home Screen."':'In Chrome, tap the ⋮ menu, then "Add to Home screen."';
-  return `<div class="note" style="margin-top:22px"><b>Tip:</b> put this trip on your home screen so it opens like an app. ${how}${ios?' The first time you open it from there, pick your household again.':''}<div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="hidetip">Got it</button></div></div>`;
+  return `<div class="note" style="margin-top:22px"><b>Tip:</b> put this trip on your home screen so it opens like an app. ${how}${ios?' Copy the trip link first: the home screen app keeps its own list, so the first time you open it there, paste the link and pick your household again.':''}<div class="bar" style="margin:8px 0 0">${ios?`<button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button>`:''}<button class="b ghost small" data-act="hidetip">Got it</button></div></div>`;
 }
 
 /* ---------- Meals ---------- */
@@ -337,7 +338,7 @@ function vSetup(){
   const cs=households(),used=new Set();
   S.expenses.forEach(e=>{used.add(e.paidBy);Object.keys(e.shares||{}).forEach(k=>{if(Number(e.shares[k])>0)used.add(k)})});
   S.payments.forEach(p=>{used.add(p.from);used.add(p.to)});
-  let h=banner()+band('Trip setup','lav');
+  let h=banner()+band('Trip setup','lav')+`<div class="mcard"><div class="m">Trip link. Anyone with it can open this trip.</div><div class="sharelink" style="margin:6px 0">${esc(tripLink())}</div><button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button></div>`;
   if(readOnly)return h+band('Households','lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
   h+=`<form class="box" id="tf"><label>Trip name<input id="tName" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><label>Shared playlist link <span class="hint">optional, starts with https://</span><input id="tPl" value="${esc(s.playlist||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
@@ -479,7 +480,7 @@ document.addEventListener('input',ev=>{if(ev.target.id==='fAmt'){syncDraft();rer
 document.addEventListener('change',ev=>{if(ev.target.id==='meSel'){me=ev.target.value;try{localStorage.setItem(meKey(),me)}catch(e){}render()}});
 const amtCheck=(el,ex)=>{el.setCustomValidity('Enter an amount like '+ex);el.reportValidity();el.setCustomValidity('')};
 document.addEventListener('submit',async ev=>{
-  if(ev.target.id==='newtrip')return;
+  if(ev.target.id==='newtrip'||ev.target.id==='openlink')return;
   ev.preventDefault();const f=ev.target;
   // Submitting by pressing Enter leaves the cursor in the form, which would hold off screen updates.
   if(f.contains(document.activeElement))document.activeElement.blur();
@@ -570,6 +571,10 @@ function renderHome(){
   let h='';
   if(backend.configProblem)h+=`<div class="note warn"><b>Setup problem:</b> ${esc(backend.configProblem)}</div>`;
   if(practice)h+='<div class="note">Practice mode: trips you start here are saved only in this browser on this device.</div>';
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const openBox=`<form class="box" id="openlink"><label>Have a trip link? Paste it here<input id="olLink" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Trip link" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">Open the trip</button></div></form>`;
+  const firstVisitHere=standalone&&!myTrips().length&&!created;
+  if(firstVisitHere)h+=band('Open your trip','blu','The home screen app keeps its own list of trips, separate from Safari. Paste your trip link once and it will be remembered here.')+openBox;
   if(created){
     const link=location.origin+location.pathname+'#'+created;
     h+=band('Your trip is ready','grn','Send this link to your group. Anyone with it can see and change the trip, so share it only with them.');
@@ -585,6 +590,7 @@ function renderHome(){
     <div class="bar" style="margin:0"><button class="b" type="submit">Start the trip</button></div></form>`;
   }
   const list=myTrips();
+  if(!firstVisitHere&&!created)h+=openBox;
   if(list.length){
     h+=band('Your trips','blu','Trips opened on this device.');
     for(const t of list)h+=`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(fmtRange(t.start,t.end))}</span></h3>${t.place?`<p>${esc(t.place)}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
@@ -596,6 +602,12 @@ document.addEventListener('click',ev=>{
   if(a==='nthh'){$('#ntList').insertAdjacentHTML('beforeend',hhInput());$('#ntList').lastElementChild.focus()}
   else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
+});
+document.addEventListener('submit',ev=>{
+  if(ev.target.id!=='openlink')return;ev.preventDefault();
+  const text=$('#olLink').value.trim(),m=text.match(/#([A-Za-z0-9_-]{22,64})(?:[/?]|$)/)||text.match(/^([A-Za-z0-9_-]{22,64})$/);
+  if(!m)return alertNote('That doesn\'t look like a trip link. Copy the whole link from the message it came in, then paste it here.');
+  location.hash='#'+m[1];
 });
 document.addEventListener('submit',async ev=>{
   if(ev.target.id!=='newtrip')return;ev.preventDefault();
