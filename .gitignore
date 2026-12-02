@@ -1,0 +1,13 @@
+# Mac and editor clutter
+.DS_Store
+*.swp
+
+# Local settings and secrets: never publish these
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# Backups you download from the app
+*.csv
+trip-*.json

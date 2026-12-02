@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip Planner tests</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #fff; color: #222; }
+  h1 { font-size: 22px; }
+  .sum { padding: 12px 14px; border-radius: 8px; font-weight: 600; }
+  .sum.pass { background: #e3f5e9; color: #1d6b3a; }
+  .sum.fail { background: #fde8e6; color: #9b2a1f; }
+  li { margin: 6px 0; }
+  .p { color: #1d6b3a; } .f { color: #9b2a1f; }
+  .err { display: block; font-size: 14px; color: #9b2a1f; }
+</style>
+</head>
+<body>
+<h1>Trip Planner tests</h1>
+<div id="sum" class="sum">Running…</div>
+<ul id="list"></ul>
+<script type="module">
+  import { runAll } from './harness.js';
+  import './money.test.js';
+  import './config.test.js';
+  const results = await runAll();
+  const failed = results.filter(r => !r.pass).length;
+  const sum = document.getElementById('sum');
+  sum.className = 'sum ' + (failed ? 'fail' : 'pass');
+  sum.textContent = failed
+    ? `${failed} of ${results.length} tests failed`
+    : `All ${results.length} tests passed`;
+  const list = document.getElementById('list');
+  for (const r of results) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="${r.pass ? 'p' : 'f'}">${r.pass ? 'Pass' : 'Fail'}</span> `;
+    li.append(r.name);
+    if (!r.pass) { const e = document.createElement('span'); e.className = 'err'; e.textContent = r.error; li.append(e); }
+    list.append(li);
+  }
+</script>
+</body>
+</html>

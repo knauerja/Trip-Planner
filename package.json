@@ -1,0 +1,10 @@
+{
+  "name": "trip-planner",
+  "private": true,
+  "description": "Free, open source group vacation planner. No build step: this file only tells Node the code uses modern JavaScript modules, for the tests.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs"
+  }
+}

@@ -1,0 +1,31 @@
+# Runs the automated tests every time code is pushed to GitHub.
+# Results show in the repository's Actions tab.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Money math and key safety tests
+        run: node tests/run.mjs
+
+      - name: No secret keys anywhere in the code
+        run: |
+          if grep -rIEn --exclude-dir=.git 'sb_secret_[A-Za-z0-9_-]{16,}|"role" *: *"service_role"' . ; then
+            echo "Found what looks like a secret key. Remove it and rotate the key in Supabase."
+            exit 1
+          fi
+          echo "No secret keys found."

@@ -1,0 +1,703 @@
+// Trip Planner: the screens and what happens when you tap things.
+// Ported from the claude.ai prototype (reference.html).
+// Money math lives in money.js. Saving and loading lives in store.js.
+import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js';
+import * as backend from './store.js';
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>{const d=new Date();return iso(d)};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=String(s||'').split('-').map(Number);return y&&m&&d?new Date(y,m-1,d):null};
+const fmtDate=s=>{const d=pd(s);return d?(d.getMonth()+1)+'/'+d.getDate():''};
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const fmtDay=s=>{const d=pd(s);return d?WD[d.getDay()].slice(0,3)+' '+(d.getMonth()+1)+'/'+d.getDate():''};
+const fmtTime=t=>{if(!t)return'';const[h,m]=String(t).split(':').map(Number);if(isNaN(h))return esc(t);return((h%12)||12)+':'+String(m||0).padStart(2,'0')+(h<12?' AM':' PM')};
+const COLORS=['#2a7fd4','#2e9e5b','#e08a1e','#8a5cd6','#14a3a3','#d64f8a','#7a8a2e','#c0392b'];
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const parseAmt=v=>{const n=Number(String(v).replace(/[$,\s]/g,''));return isFinite(n)&&n>0?r2(n):null};
+
+let readOnly=false,view='mine',editing=null,draft=null,nextDraft=null,method='purchase',editDay=null,editArr=null,armed=null,pending=false;
+const practice=backend.mode==='practice';
+const blankS=()=>({settings:null,expenses:[],payments:[],dinners:[],items:[],travel:[],food:[],ideas:[],profiles:[],ready:false,stale:false,missing:false});
+let S=blankS();
+let trip='';            // the open trip's secret; '' on the home page
+let closeTrip=()=>{};
+let me='';              // which household this device belongs to, remembered per trip
+const meKey=()=>'tp:me:'+trip,qKey=()=>'tp:qdone:'+trip,pinKey=()=>'tp:pin:'+trip;
+let pinState='none';      // 'none' (no PIN), 'ok' (this device has it), or 'missing'/'wrong'/'locked' (view only)
+
+const households=()=>(S.settings&&Array.isArray(S.settings.households)?S.settings.households:[]).filter(c=>c&&c.id);
+const nameOf=id=>id==='all'?'Everyone':id==='takeout'?'Takeout':(households().find(c=>c.id===id)||{}).name||'(removed)';
+const colorOf=id=>{const i=households().findIndex(c=>c.id===id);return COLORS[(i<0?0:i)%COLORS.length]};
+const dotOf=id=>id==='all'||id==='takeout'?'':`<span class="dot" style="--c:${colorOf(id)}"></span>`;
+const chipOf=id=>`<span class="chip">${dotOf(id)}${esc(nameOf(id))}</span>`;
+const whoArr=x=>Array.isArray(x.who)?x.who.filter(Boolean):x.who?[x.who]:[];
+function tripDays(){const a=pd(S.settings?.start),b=pd(S.settings?.end);if(!a||!b||b<a)return[];const out=[];for(let d=new Date(a);d<=b&&out.length<31;d.setDate(d.getDate()+1))out.push(iso(d));return out}
+const band=(title,c,sub)=>`<div class="band" style="--c:var(--${c})"><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>`;
+const optsHouseholds=(sel,extra)=>(extra||'')+households().map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+const houseExp=()=>S.expenses.find(e=>e.house);
+const profOf=id=>S.profiles.find(p=>p.id===id)||{};
+const PAY=[['venmo','Venmo','@username'],['cashapp','Cash App','$cashtag'],['paypal','PayPal','paypal.me name'],['zelle','Zelle','phone or email'],['apple','Apple Cash','phone number']];
+function payLinks(to,amt,note){
+  const p=profOf(to).pay||{};
+  const out=payUrls(p,amt,note).map(u=>`<a class="paybtn${u.kind==='venmo'?' venmo':''}" href="${esc(u.url)}" target="_blank" rel="noopener">${u.label}</a>`);
+  for(const[k,label] of [['zelle','Zelle'],['apple','Apple Cash']]){const t=String(p[k]||'').trim();if(t)out.push(`<button class="paybtn" data-act="copy" data-v="${esc(t)}">${label}: ${esc(t)} · Copy</button>`)}
+  return out.length?`<div class="paylinks">${out.join('')}</div>`:`<div class="hint">${esc(nameOf(to))} hasn't added a way to get paid yet.</div>`;
+}
+const crewOf=id=>{const p=profOf(id);return{ad:Number(p.adults)||0,kd:Number(p.kids)||0}};
+function headcount(){let ad=0,kd=0,known=0;households().forEach(c=>{const x=crewOf(c.id);if(x.ad||x.kd)known++;ad+=x.ad;kd+=x.kd});return{ad,kd,known}}
+function needsList(){return households().map(c=>({c,n:String(profOf(c.id).needs||'').trim()})).filter(x=>x.n)}
+const ids=()=>households().map(c=>c.id);
+/** Who owes who, leaving out the house. */
+const calcEx=()=>settle(ids(),S.expenses,S.payments);
+/** Total of every expense that has a payer and shares, house included. */
+const expTotal=()=>S.expenses.filter(e=>ids().includes(e.paidBy)&&ids().some(i=>Number((e.shares||{})[i])>0)).reduce((s,e)=>s+(Number(e.amount)||0),0);
+
+function banner(){
+  let h='';
+  if(practice)h+='<div class="note">Practice mode: this trip is saved only in this browser on this device. Nobody else can see it yet.</div>';
+  if(readOnly)h+=`<div class="note"><b>View only.</b> ${pinState==='locked'?'Too many wrong PINs. Try again in 15 minutes.':'This trip has an edit PIN. Enter it to make changes and see the house info.'}${pinState==='locked'?'':'<form id="pinf" class="add" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Edit PIN" aria-label="Edit PIN" required><button class="b small" type="submit">Unlock</button></form>'}</div>`;
+  if(S.stale)h+='<div class="note warn">Can\'t reach the shared trip right now. What you see may be out of date.</div>';
+  return h;
+}
+const meBar=()=>readOnly?'':`<div class="me"><label for="meSel" style="display:inline">I'm with</label><select id="meSel"><option value="">Pick your household</option>${optsHouseholds(me)}</select></div>`;
+
+
+/* ---------- My stuff ---------- */
+let editCrew=false;
+function crewForm(p){const pay=p.pay||{};return`<form class="box" id="crewf"><h3>Your crew</h3><div class="two"><label>Adults<input id="cAd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.adults??2)}"></label><label>Kids<input id="cKd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.kids??0)}"></label></div><label>Kids' ages <span class="hint">optional, helps with tickets, cribs and car seats</span><input id="cAges" value="${esc(p.ages||'')}" placeholder="4, 2, 8 months"></label><label>Food needs <span class="hint">allergies or things you don't eat, so the cooks know</span><input id="cNeeds" value="${esc(p.needs||'')}" placeholder="Peanut allergy, vegetarian, no shellfish"></label><h3 style="margin-top:6px">How you like to get paid</h3><p class="hint" style="margin:-6px 0 0">Fill in any you use. Venmo, Cash App and PayPal get a button with the amount filled in.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="pay_${k}" value="${esc(pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelcrew">Cancel</button></div></form>`}
+function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">House info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
+  const add=(k,v,copy)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
+  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code,true);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes);
+  return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No house info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
+function vMine(){
+  let h=banner();const cs=households();
+  if(!me||!cs.some(c=>c.id===me))return h+band('My stuff','grn','Everything that\'s yours to do, in one place. First, which household are you?')+`<div class="pick" style="display:flex;flex-wrap:wrap;gap:8px">${cs.map(c=>`<button class="b ghost" data-act="pickme" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>`;
+  const p=profOf(me),hc=headcount(),needs=needsList();
+  h+=band(esc(nameOf(me)),'grn',`Your to-dos for ${esc(S.settings?.name||'the trip')}. <a href="#mine" data-act="switchme">Not you?</a>`);
+  // Money
+  h+=`<div class="sec"><h2>Money</h2><a href="#balances">All money</a></div>`;
+  const H=houseCalc();let any=false;
+  if(H&&H.host!==me){const r=H.rows.find(x=>x.c.id===me);if(r){const k=r.inst.findIndex(x=>x.owed>0.005);if(k>=0){any=true;const d=H.dates[k],late=d&&d<today();
+    h+=`<div class="mcard"><div class="m">House · ${esc(H.names[k])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:''}</div><div class="big ${late?'neg':''}">${money(r.inst[k].owed)} to ${esc(nameOf(H.host))}</div>${payLinks(H.host,r.inst[k].owed,(S.settings?.name||'Trip')+' house')}${readOnly?'':`<button class="b ghost small" data-act="hpay" data-c="${esc(me)}" data-a="${r.inst[k].owed}" style="margin-top:8px">Mark as paid</button>`}</div>`}
+    else{h+=`<div class="mcard"><div class="m">House</div><div class="t pos">Paid in full</div></div>`}}}
+  if(H&&H.host===me){const left=H.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);h+=`<div class="mcard"><div class="m">House · you booked it</div><div class="big">${left>0.005?money(left)+' still coming back to you':'Everyone has paid you back'}</div><a href="#house">See who's paid</a></div>`;any=true}
+  const k=calcEx(),list=(method==='purchase'?k.pairs:k.fewest);
+  for(const x of list.filter(x=>x.from===me)){any=true;h+=`<div class="mcard"><div class="m">Trip expenses</div><div class="big neg">${money(x.amt)} to ${esc(nameOf(x.to))}</div>${payLinks(x.to,x.amt,(S.settings?.name||'Trip')+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(me)}" data-t="${esc(x.to)}" data-a="${x.amt}" style="margin-top:8px">Mark as paid</button>`}</div>`}
+  const owedMe=list.filter(x=>x.to===me);if(owedMe.length){any=true;h+=`<div class="mcard"><div class="m">Coming to you</div>${owedMe.map(x=>`<div class="t">${esc(nameOf(x.from))} owes you <span class="pos">${money(x.amt)}</span></div>`).join('')}</div>`}
+  if(!any)h+='<div class="mcard"><div class="t pos">You\'re all square.</div></div>';
+  // Cooking
+  h+=`<div class="sec"><h2>Cooking</h2><a href="#meals">All meals</a></div>`;
+  const myNights=tripDays().filter(d=>(S.dinners.find(x=>x.id===d)||{}).chef===me),allNights=tripDays().filter(d=>(S.dinners.find(x=>x.id===d)||{}).chef==='all');
+  const forWho=hc.ad||hc.kd?`For about ${hc.ad} adult${hc.ad===1?'':'s'}${hc.kd?` and ${hc.kd} kid${hc.kd===1?'':'s'}`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`:'';
+  if(myNights.length)for(const d of myNights){const r=S.dinners.find(x=>x.id===d)||{};h+=`<div class="mcard"><div class="m">${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Dinner, menu not set'}</div>${forWho?`<div class="m">${forWho}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}</div>`}
+  else h+=`<div class="mcard"><div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#meals">See open nights</a>':''}</div></div>`;
+  if(allNights.length)h+=`<p class="hint">Everyone pitches in on ${allNights.map(fmtDay).join(', ')}.</p>`;
+  // Bringing
+  h+=`<div class="sec"><h2>Bringing</h2><a href="#packing">Packing list</a></div>`;
+  const pk=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated),bk=S.items.filter(x=>isBulk(x)&&whoArr(x).includes(me)).sort(byCreated);
+  const allItems=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes('all')).map(x=>x.item);
+  const unclaimed=S.items.filter(x=>(x.kind!=='grocery'||isBulk(x))&&!whoArr(x).length&&!x.got).length;
+  if(pk.length)h+=`<div class="mcard"><div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${pk.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div></div>`;
+  if(bk.length){h+=`<div class="mcard"><div class="m">Bulk buys you're picking up</div>`;for(const x of bk)h+=`<label class="chk${x.got?' got':''}" style="border:0;padding:4px 0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''}><span>${esc(x.item)}</span></label>`;h+='</div>'}
+  if(!pk.length&&!bk.length)h+='<div class="mcard"><div class="m">You haven\'t claimed anything yet.</div></div>';
+  if(allItems.length)h+=`<p class="hint">Everyone brings their own: ${allItems.map(esc).join(', ')}.</p>`;
+  if(unclaimed)h+=`<p class="hint"><b class="neg">${unclaimed}</b> thing${unclaimed===1?'':'s'} still need${unclaimed===1?'s':''} someone. <a href="#packing">Take a look</a></p>`;
+  // Travel
+  const a=S.travel.find(x=>x.id===me)||{},drive=(a.mode||'drive')==='drive';
+  h+=`<div class="sec"><h2>Getting there</h2><a href="#travel">Everyone</a></div><div class="mcard"><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${a.arriveDate||a.arriveTime?(drive?'Getting in ':'Landing ')+fmtDay(a.arriveDate)+(a.arriveTime?', '+fmtTime(a.arriveTime):''):'Arrival not set'}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div></div>`;
+  // Crew
+  h+=`<div class="sec"><h2>Your crew</h2></div>`;
+  if(editCrew&&!readOnly)h+=crewForm(p);
+  else{const pay=p.pay||{},ways=PAY.filter(([k])=>String(pay[k]||'').trim()).map(([k,l])=>l+': '+esc(pay[k]));
+    h+=`<div class="mcard"><dl class="kv"><dt>People</dt><dd>${p.adults!=null||p.kids!=null?`${Number(p.adults)||0} adult${Number(p.adults)===1?'':'s'}${Number(p.kids)?`, ${Number(p.kids)} kid${Number(p.kids)===1?'':'s'}${p.ages?` (${esc(p.ages)})`:''}`:''}`:'<span class="blank">Not set</span>'}</dd><dt>Food needs</dt><dd>${p.needs?esc(p.needs):'<span class="blank">None listed</span>'}</dd><dt>Get paid by</dt><dd>${ways.length?ways.join('<br>'):'<span class="blank">Not set, so others can\'t pay you in one tap</span>'}</dd></dl>${readOnly?'':'<div class="bar" style="margin:10px 0 0"><button class="b ghost small" data-act="editcrew">Edit</button></div>'}</div>`}
+  // House info
+  h+=`<div class="sec"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
+  return h;
+}
+
+/* ---------- Meals ---------- */
+function vMeals(){
+  let h=banner();const days=tripDays();
+  const MT=[['dinners','Dinners','lav'],['breakfast','Breakfast','grn'],['lunch','Lunch','pch'],['snack','Snacks','ros']];
+  if(!MT.some(m=>m[0]===mealTab))mealTab='dinners';
+  const needMakers=days.slice(0,-1).filter(ds=>!(S.dinners.find(x=>x.id===ds)||{}).chef).length;
+  h+=`<div class="ptabs mt" role="tablist" aria-label="Meals">${MT.map(([k,t,c])=>{const n=k==='dinners'?needMakers:S.food.filter(f=>f.meal===k).length;return`<button role="tab" style="--c:var(--${c})" aria-selected="${k===mealTab}" class="${k===mealTab?'on':''}" data-act="mtab" data-m="${k}">${t}${n?` <span class="${k==='dinners'?'cnt':'cnt n'}">${n}</span>`:''}</button>`}).join('')}</div>`;
+  if(mealTab!=='dinners'){const[k,t,c]=MT.find(m=>m[0]===mealTab),ph={breakfast:'Bagels, pancakes',lunch:'Sandwich fixins, leftovers',snack:'Goldfish, fruit bars'}[k];
+    const list=S.food.filter(f=>f.meal===k).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    h+=band(t,c,'Ideas for the week, and who\'s getting each one.');
+    if(!list.length)h+='<p class="empty">Nothing yet.</p>';
+    for(const f of list)h+=`<div class="row"><div><div class="t">${esc(f.item)}</div>${f.where?`<div class="m">${esc(f.where)}</div>`:''}</div><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="food" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.item)}">×</button>`}</div></div>`;
+    if(!readOnly)h+=`<form class="add" data-food="${k}"><input name="item" aria-label="New ${esc(t.toLowerCase())} item" placeholder="${ph}" required><input name="where" class="g" aria-label="Who's getting it or where" placeholder="Who or which store"><button class="b small" type="submit">Add</button></form>`;
+    return h}
+  {const hc=headcount(),nd=needsList();let sub='Who\'s making it, what\'s for dinner, and the fun drink of the night.';
+  if(hc.ad||hc.kd)sub+=` Cooking for about ${hc.ad} adults${hc.kd?` and ${hc.kd} kids`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`;
+  h+=band('Dinners','lav',sub);if(nd.length)h+=`<div class="note"><b>Food needs:</b> ${nd.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`}
+  if(!days.length)h+='<p class="empty">Add your check-in and checkout dates in Trip setup to lay out the dinners.</p><a class="b" href="#setup">Set the dates</a>';
+  const makerOpts=sel=>`<option value="">Not decided</option><option value="all" ${sel==='all'?'selected':''}>Everyone</option><option value="takeout" ${sel==='takeout'?'selected':''}>Takeout</option>`+optsHouseholds(sel);
+  for(const ds of days){const d=pd(ds),r=S.dinners.find(x=>x.id===ds)||{};
+    const label=`<div class="dn">${WD[d.getDay()]}<span>${d.getMonth()+1}/${d.getDate()}</span></div>`;
+    if(editDay===ds&&!readOnly){h+=`<div class="dinner">${label}<form id="dayf" data-d="${esc(ds)}" style="display:grid;gap:10px"><label>Makers<select id="dChef">${makerOpts(r.chef||'')}</select></label><label>Meal<input id="dDinner" value="${esc(r.dinner||'')}" placeholder="Taco Tuesday, grill, pizza"></label><label>Fun drink<input id="dDrink" value="${esc(r.drink||'')}" placeholder="Palomas, bourbon peach iced tea"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelday">Cancel</button></div></form></div>`;continue}
+    h+=`<div class="dinner">${label}<div><div class="meal">${r.dinner?esc(r.dinner):'<span class="blank">Not planned yet</span>'}</div>${r.drink?`<div class="drink">Drink: ${esc(r.drink)}</div>`:''}<div class="chips">${r.chef?chipOf(r.chef):ds===days[days.length-1]?'':'<span class="need">Needs makers</span>'}</div></div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editday" data-d="${esc(ds)}">Edit</button></div>`}</div>`}
+  return h;
+}
+
+
+/* ---------- Plans ---------- */
+let planTab='itinerary',addPlanDay=null,schedIdea=null;try{planTab=localStorage.getItem('planTab')||'itinerary'}catch(e){}
+const voteArr=x=>Array.isArray(x.votes)?x.votes:[];
+const linkOf=u=>{u=String(u||'');return u.startsWith('https://')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open link</a>`:''};
+function vPlans(){
+  let h=banner();const ideas=S.ideas,unsched=ideas.filter(x=>!x.day),tab=planTab==='ideas'?'ideas':'itinerary';
+  h+=`<div class="ptabs pl" role="tablist" aria-label="Plans"><button role="tab" aria-selected="${tab==='itinerary'}" class="${tab==='itinerary'?'on':''}" data-act="pltab" data-t="itinerary">Itinerary</button><button role="tab" aria-selected="${tab==='ideas'}" class="${tab==='ideas'?'on':''}" data-act="pltab" data-t="ideas">Ideas${unsched.length?` <span class="cnt n">${unsched.length}</span>`:''}</button></div>`;
+  if(tab==='ideas'){
+    h+=band('Ideas','yel','Suggest things to do. Give a +1 to the ones you\'re into, then add the winners to a day.');
+    if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" placeholder="Sunset kayak tour, aquarium, mini golf" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote" placeholder="$25 a person, kids under 3 free"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on My stuff so your name shows on it.</span>'}</div></form>`;
+    const list=[...unsched].sort((a,b)=>voteArr(b).length-voteArr(a).length||(a.createdAt||0)-(b.createdAt||0));
+    if(!list.length)h+='<p class="empty">No ideas yet. Be the first.</p>';
+    const days=tripDays();
+    for(const x of list){const v=voteArr(x),mine=me&&v.includes(me);
+      h+=`<div class="idea"><div class="it"><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}<div class="m">${x.by?'Suggested by '+esc(nameOf(x.by)):''}${x.link&&String(x.link).startsWith('https://')?(x.by?' · ':'')+linkOf(x.link):''}</div></div>
+      <button class="vote${mine?' on':''}" data-act="vote" data-id="${esc(x.id)}" ${readOnly?'disabled':''} aria-pressed="${!!mine}" aria-label="+1 ${esc(x.title)}">+1 <b>${v.length}</b></button>
+      ${readOnly?'':schedIdea===x.id?`<form class="sched" data-id="${esc(x.id)}"><select id="sDay" aria-label="Which day">${days.map(d=>`<option value="${d}">${fmtDay(d)}</option>`).join('')}</select><input id="sTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add to day</button><button type="button" class="b ghost small" data-act="cancelsched">Cancel</button></form>`:`<div class="acts">${days.length?`<button class="b ghost small" data-act="sched" data-id="${esc(x.id)}">Add to itinerary</button>`:''}<button class="x" data-act="del" data-col="ideas" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.title)}">×</button></div>`}</div>`}
+    return h}
+  h+=band('Itinerary','yel','The loose plan for each day. Add something directly, or pull from Ideas.');
+  const days=tripDays();
+  if(!days.length)return h+'<p class="empty">Add your trip dates in Trip setup to lay out the days.</p><a class="b" href="#setup">Set the dates</a>';
+  for(const ds of days){const d=pd(ds),items=ideas.filter(x=>x.day===ds).sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99'))),r=S.dinners.find(x=>x.id===ds)||{};
+    h+=`<div class="iday"><div class="dh"><h3>${WD[d.getDay()]}</h3><span class="hint">${d.getMonth()+1}/${d.getDate()}</span></div>`;
+    for(const x of items)h+=`<div class="iitem"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}${x.link&&String(x.link).startsWith('https://')?`<div class="m">${linkOf(x.link)}</div>`:''}</div>${readOnly?'':`<button class="x" data-act="unsched" data-id="${esc(x.id)}" aria-label="Take ${esc(x.title)} off this day">×</button>`}</div>`;
+    if(!items.length)h+='<div class="m blank" style="padding:4px 0">Open day</div>';
+    if(r.dinner)h+=`<div class="iitem din"><div class="tm">Dinner</div><div><div class="t">${esc(r.dinner)}</div>${r.chef?`<div class="m">${esc(nameOf(r.chef))}</div>`:''}</div></div>`;
+    if(!readOnly)h+=addPlanDay===ds?`<form class="sched" id="dayadd" data-d="${ds}"><input id="daTitle" placeholder="What's the plan?" required aria-label="Plan"><input id="daTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add</button><button type="button" class="b ghost small" data-act="canceladd">Cancel</button></form>`:`<button class="addday" data-act="addplan" data-d="${ds}">+ Add to ${WD[d.getDay()]}</button>`;
+    h+='</div>'}
+  return h;
+}
+
+/* ---------- Packing & Groceries ---------- */
+function grouped(list){const order=[],m={};for(const x of list){const g=(x.group||'').trim()||'Other';if(!m[g]){m[g]=[];order.push(g)}m[g].push(x)}return order.map(g=>[g,m[g]])}
+const byCreated=(a,b)=>(a.createdAt||0)-(b.createdAt||0);
+const DEF_CATS=['Fun & games','Kitchen items','House items'];
+function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings.packGroups.length?S.settings.packGroups:DEF_CATS;const out=[...base];
+  S.items.forEach(x=>{if(x.kind!=='grocery'){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
+let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}
+let addingCat=false,mealTab='dinners';try{mealTab=localStorage.getItem('mealTab')||'dinners'}catch(e){}
+function vPacking(){
+  let h=banner();const list=S.items.filter(x=>x.kind!=='grocery').sort(byCreated),cats=packCats();
+  const tab=cats.includes(packTab)?packTab:cats[0];
+  const inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g),openIn=g=>inCat(g).filter(x=>!whoArr(x).length).length;
+  const open=list.filter(x=>!whoArr(x).length).length;
+  h+=band('Packing list','blu',open?`${open} item${open===1?'':'s'} still need${open===1?'s':''} someone. Tap "I'll bring it" to claim.`:'Everything has someone bringing it.');
+  h+=meBar();
+  h+=`<div class="ptabs" role="tablist" aria-label="Packing categories">${cats.map(g=>{const n=openIn(g);return`<button role="tab" aria-selected="${g===tab}" class="${g===tab?'on':''}" data-act="ptab" data-g="${esc(g)}">${esc(g)}${n?` <span class="cnt">${n}</span>`:''}</button>`}).join('')}${readOnly?'':`<button class="newcat" data-act="newcat">+ New category</button>`}</div>`;
+  if(addingCat&&!readOnly)h+=`<form class="add" id="catf" style="grid-template-columns:minmax(0,1fr) auto auto"><input id="catName" aria-label="New category name" placeholder="Beach stuff, Kid stuff, Camping gear" required><button class="b small" type="submit">Add category</button><button type="button" class="b ghost small" data-act="cancelcat">Cancel</button></form>`;
+  const items=inCat(tab);
+  for(const x of items){const w=whoArr(x),mine=me&&w.includes(me);
+    h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
+  if(!items.length)h+=`<p class="empty">Nothing in ${esc(tab)} yet.</p>`;
+  if(!readOnly){h+=`<form class="add" data-kind="packing" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New item for ${esc(tab)}" placeholder="Add to ${esc(tab)}" required><input type="hidden" name="group" value="${esc(tab)}"><button class="b small" type="submit">Add</button></form>`;
+    if(!items.length&&cats.length>1)h+=`<div class="bar"><button class="b ghost small" data-act="rmcat" data-g="${esc(tab)}">Remove the ${esc(tab)} category</button></div>`}
+  return h;
+}
+let groTab='store';try{groTab=localStorage.getItem('groTab')||'store'}catch(e){}
+const isBulk=x=>x.group==='Bulk buys';
+function vGroceries(){
+  let h=banner();const all=S.items.filter(x=>x.kind==='grocery').sort(byCreated);
+  const store=all.filter(x=>!isBulk(x)),bulk=all.filter(isBulk),tab=groTab==='bulk'?'bulk':'store';
+  const bulkOpen=bulk.filter(x=>!whoArr(x).length&&!x.got).length;
+  h+=`<div class="ptabs gt" role="tablist" aria-label="Grocery lists"><button role="tab" aria-selected="${tab==='store'}" class="${tab==='store'?'on':''}" data-act="gtab" data-g="store">At the store${store.filter(x=>!x.got).length?` <span class="cnt n">${store.filter(x=>!x.got).length}</span>`:''}</button><button role="tab" aria-selected="${tab==='bulk'}" class="${tab==='bulk'?'on':''}" data-act="gtab" data-g="bulk">Bulk buys${bulkOpen?` <span class="cnt">${bulkOpen}</span>`:''}</button></div>`;
+  const list=tab==='bulk'?bulk:store,left=list.filter(x=>!x.got).length;
+  if(tab==='bulk'){h+=band('Bulk buys','pnk','Big-box stuff to pick up before the trip, like a Costco run. Claim what you\'ll buy and bring.');h+=meBar()}
+  else h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'One shared list for the store once you\'re there.');
+  for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)]){const w=whoArr(x),mine=me&&w.includes(me);
+    const claim=tab!=='bulk'||readOnly||x.got?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll get it</button>`;
+    h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="${tab==='bulk'?'Bought':'Got it'}: ${esc(x.item)}"><span>${esc(x.item)}${tab==='bulk'?`<span class="chips">${w.length?w.map(chipOf).join(''):x.got?'':'<span class="need">Nobody yet</span>'}</span>`:''}</span></label><div class="a">${claim}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
+  if(!list.length)h+=`<p class="empty">${tab==='bulk'?'No bulk buys yet.':'No groceries yet.'}</p>`;
+  if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New ${tab==='bulk'?'bulk buy':'grocery item'}" placeholder="${tab==='bulk'?'Add a bulk buy':'Add a grocery item'}" required><input type="hidden" name="group" value="${tab==='bulk'?'Bulk buys':''}"><button class="b small" type="submit">Add</button></form>`;
+  if(list.some(x=>x.got)&&!readOnly)h+=`<div class="bar"><button class="b ghost small" data-act="cleargot" data-g="${tab}">Clear checked items</button></div>`;
+  return h;
+}
+
+/* ---------- Getting there ---------- */
+function vTravel(){
+  let h=banner()+band('Getting there','pch','Who\'s driving or flying, and when everyone gets in.');
+  const cs=households();if(!cs.length)return h+'<a class="b" href="#setup">Add households</a>';
+  const rec=id=>S.travel.find(a=>a.id===id)||{id};
+  const drivers=cs.filter(c=>(rec(c.id).mode||'drive')==='drive').length;
+  h+=`<p class="sub">${drivers===cs.length?'Everyone is driving in.':drivers?drivers+' driving, '+(cs.length-drivers)+' flying.':'Everyone is flying in.'}</p>`;
+  const key=a=>String((a.arriveDate||'9999')+(a.arriveTime||'99'));
+  for(const c of [...cs].sort((a,b)=>key(rec(a.id)).localeCompare(key(rec(b.id))))){const a=rec(c.id),drive=(a.mode||'drive')==='drive';
+    if(editArr===c.id&&!readOnly){const mode=a.mode||'drive';
+      h+=`<form class="box" id="arrf" data-id="${esc(c.id)}" style="border-left:6px solid ${colorOf(c.id)}"><h3>${esc(c.name)}</h3>
+      <div class="seg" role="group" aria-label="How they're getting there"><button type="button" data-act="tmode" data-m="drive" class="${mode==='drive'?'on':''}">Driving</button><button type="button" data-act="tmode" data-m="fly" class="${mode==='fly'?'on':''}">Flying</button></div>
+      <input type="hidden" id="tMode" value="${esc(mode)}">
+      <label id="fromWrap" ${mode==='fly'?'hidden':''}>Driving from<input id="tFrom" value="${esc(a.from||'')}" placeholder="Cincinnati"></label>
+      <div class="two"><label><span id="arrLbl">${mode==='fly'?'Lands':'Gets in'}</span><input id="aDate" type="date" value="${esc(a.arriveDate||S.settings?.start||'')}"></label><label>Time<input id="aTime" type="time" value="${esc(a.arriveTime||'')}"></label><label><span id="depLbl">${mode==='fly'?'Flies out':'Heads home'}</span><input id="lDate" type="date" value="${esc(a.departDate||S.settings?.end||'')}"></label><label>Time<input id="lTime" type="time" value="${esc(a.departTime||'')}"></label></div>
+      <label>Note <span class="hint">seats in the car, stops on the way, flight number</span><input id="aNote" value="${esc(a.note||'')}"></label>
+      <div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelarr">Cancel</button></div></form>`;continue}
+    const inn=a.arriveDate||a.arriveTime?`${drive?'Gets in':'Lands'} ${fmtDay(a.arriveDate)}${a.arriveTime?', '+fmtTime(a.arriveTime):''}`:'Arrival not set';
+    const out=a.departDate||a.departTime?`${drive?'heads home':'flies out'} ${fmtDay(a.departDate)}${a.departTime?', '+fmtTime(a.departTime):''}`:'';
+    h+=`<div class="trip" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}<span>${drive?'Driving':'Flying'}</span></h3><p>${drive&&a.from?'From '+esc(a.from)+' · ':''}${inn}${out?' · '+out:''}</p>${a.note?`<p class="hint">${esc(a.note)}</p>`:''}${readOnly?'':`<div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="editarr" data-id="${esc(c.id)}">Edit</button></div>`}</div>`}
+  return h;
+}
+
+/* ---------- Money ---------- */
+const moneyNav=()=>`<nav class="moneynav" aria-label="Money"><a href="#balances" class="${view==='balances'?'on':''}">Who owes who</a><a href="#house" class="${view==='house'?'on':''}">House</a><a href="#expenses" class="${view==='expenses'?'on':''}">Expenses</a><a href="#payments" class="${view==='payments'?'on':''}">Payments</a></nav>`;
+function vBalances(){
+  const k=calcEx(),cs=households();let h=banner()+moneyNav();
+  if(!cs.length)return h+'<a class="b" href="#setup">Add households</a>';
+  const list=method==='purchase'?k.pairs:k.fewest;
+  if(k.unsplit)h+=`<div class="note warn">${k.unsplit} expense${k.unsplit>1?'s have':' has'} no shares or no payer, so ${k.unsplit>1?'they\'re':'it\'s'} left out. Fix it under Expenses.</div>`;
+  h+=band('Who pays who','mon','Everything except the house, which has its own payment plan.');
+  const HC=houseCalc();if(HC){const left=HC.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);if(left>0.005)h+=`<div class="note">House: ${money(left)} still owed to ${esc(nameOf(HC.host))}. <a href="#house">See the payment plan</a></div>`}
+  h+=`<div class="seg" role="group" aria-label="How to settle"><button data-act="method" data-m="purchase" class="${method==='purchase'?'on':''}">Match purchases</button><button data-act="method" data-m="fewest" class="${method==='fewest'?'on':''}">Fewest payments</button></div>`;
+  h+=`<p class="sub">${method==='purchase'?'Each payment goes to the household that bought the thing.':'Same totals, fewest Venmos. Payments may go to someone other than the buyer.'}</p>`;
+  if(!list.length)h+=S.expenses.length?'<div class="done">Everyone is even. Nice work.</div>':'<p class="empty">Nothing owed yet. Add an expense to get started.</p>';
+  for(const p of list)h+=`<div class="pay"><div class="who">${dotOf(p.from)}${esc(nameOf(p.from))} <i>pays</i> ${dotOf(p.to)}${esc(nameOf(p.to))}</div><div class="amt">${money(p.amt)}</div><div class="why">${payLinks(p.to,p.amt,(S.settings?.name||'Trip')+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(p.from)}" data-t="${esc(p.to)}" data-a="${p.amt}" style="margin-top:6px">Mark as paid</button>`}</div></div>`;
+  h+=band('Each household','mon',`Trip spending so far, not counting the house: ${money(k.total)}`)+'<div class="cards">';
+  for(const c of cs){const b=k.bal[c.id];
+    h+=`<div class="card" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}</h3><div class="bal ${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Gets back '+money(b):b<-0.005?'Pays '+money(-b):'Even'}</div><dl><dt>Paid for the group</dt><dd>${money(k.paid[c.id])}</dd><dt>Their share</dt><dd>${money(k.share[c.id])}</dd><dt>Sent to others</dt><dd>${money(k.sent[c.id])}</dd><dt>Received</dt><dd>${money(k.recv[c.id])}</dd></dl></div>`}
+  return h+'</div>';
+}
+let planEdit=false;
+function houseCalc(){
+  const e=houseExp();if(!e)return null;
+  const H=houseMath(ids(),e,S.payments);
+  return{...H,e,dates:H.dueDates,rows:H.rows.map(r=>({...r,c:households().find(c=>c.id===r.id)}))};
+}
+function vHouse(){
+  let h=banner()+moneyNav()+band('House','mon','The rental, the payment plan, and who has paid back whoever booked it.');
+  const H=houseCalc();
+  if(!H)return h+`<p class="sub">Add the rental once here. Paybacks to whoever booked it are tracked on this screen, separate from Who owes who.</p>${readOnly?'':'<button class="b" data-act="newhouse">Add the rental</button>'}`;
+  const{e,host,parts,dates,names,rows,next}=H,t=today();
+  const owedAll=rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);
+  h+=`<p class="sub"><b>${esc(e.item)}</b>: ${money(Number(e.amount)||0)}, booked by ${esc(nameOf(host))}${parts>1?`, paid back in ${parts} payments`:''}.</p>`;
+  if(next<0)h+=`<div class="done">Everyone has paid ${esc(nameOf(host))} back.</div>`;
+  else{const who=rows.filter(r=>!r.isHost&&r.inst[next].owed>0.005),d=dates[next],late=d&&d<t;
+    h+=`<div class="nextdue${late?' late':''}"><div class="k">${late?'Overdue':'Next due'}</div><div class="v">${esc(names[next])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:' · no due date yet'}</div><div class="w">${who.length} household${who.length===1?'':'s'} still owe${who.length===1?'s':''} it. ${money(owedAll)} left in total.</div></div>`}
+  if(planEdit&&!readOnly){h+=`<form class="box" id="planf"><h3>Payment plan</h3><div class="seg" role="group" aria-label="Number of payments">${[1,2,3].map(n=>`<button type="button" data-act="parts" data-n="${n}" class="${parts===n?'on':''}">${n===1?'One payment':n===2?'Two halves':'Three payments'}</button>`).join('')}</div><input type="hidden" id="plParts" value="${parts}"><div class="two">${PART_NAMES[parts].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(dates[k]||'')}"></label>`).join('')}</div><div class="bar" style="margin:0"><button class="b small" type="submit">Save plan</button><button type="button" class="b ghost small" data-act="cancelplan">Cancel</button></div></form>`}
+  else if(!readOnly)h+=`<div class="bar"><button class="b ghost small" data-act="editplan">${parts>1||dates[0]?'Change payment plan':'Set up a payment plan'}</button></div>`;
+  h+=`<div style="overflow-x:auto"><table class="htable"><thead><tr><th>Household</th>${names.map((n,k)=>`<th class="n">${esc(n)}${dates[k]?`<br><span class="hint">${fmtDay(dates[k])}</span>`:''}</th>`).join('')}</tr></thead><tbody>`;
+  for(const r of rows){h+=`<tr><td>${dotOf(r.c.id)} ${esc(r.c.name)}${r.isHost?'<br><span class="hint">booked it</span>':''}</td>`;
+    r.inst.forEach((p,k)=>{const late=dates[k]&&dates[k]<t;
+      h+=`<td class="n">${r.isHost||p.owed<=0.005?`<span class="status ok">Paid</span>`:readOnly?`<span class="status due">${money(p.owed)}</span>`:`<button class="status due${late?' late':''}" data-act="hpay" data-c="${esc(r.c.id)}" data-a="${p.owed}" aria-label="Mark ${esc(r.c.name)} paid ${money(p.owed)}">${money(p.owed)}</button>`}<div class="hint">of ${money(p.amt)}</div></td>`});
+    h+='</tr>'}
+  h+=`</tbody></table></div><p class="hint">Tap an amount to mark it paid. A payment counts toward the earliest unpaid part.</p>`;
+  if(!readOnly){h+=`<form class="box" id="hpf"><h3>Record a different amount</h3><div class="two"><label>From<select id="hFrom">${households().filter(c=>c.id!==host).map(c=>`<option value="${esc(c.id)}" ${me===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>Amount ($)<input id="hAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="hDate" type="date" value="${today()}"></label></div><div class="bar" style="margin:0"><button class="b" type="submit">Record payment to ${esc(nameOf(host))}</button><button type="button" class="b ghost" data-act="editexp" data-id="${esc(e.id)}">Edit the rental</button></div></form>`}
+  return h;
+}
+function sharesHtml(){
+  const amt=Number(draft.amount)||0,cs=households();
+  if(draft.mode==='even')return`<div class="evenly">${amt?`Each household pays <b>${money(amt/cs.length)}</b>`:`Split evenly across all ${cs.length} households`}</div>`;
+  const tot=cs.reduce((s,c)=>s+(draft.shares[c.id]||0),0);
+  return households().map(c=>{const n=draft.shares[c.id]||0;return`<div class="sh"><div><span class="dot" style="--c:${colorOf(c.id)}"></span>${esc(c.name)}</div><div class="step"><button type="button" data-act="sh" data-id="${esc(c.id)}" data-d="-1" aria-label="Fewer shares for ${esc(c.name)}">−</button><output>${n}</output><button type="button" data-act="sh" data-id="${esc(c.id)}" data-d="1" aria-label="More shares for ${esc(c.name)}">+</button></div><div class="p">${!n?'sitting out':tot&&amt?money(amt*n/tot):''}</div></div>`}).join('');
+}
+
+function expenseForm(){
+  return`<form class="box" id="ef"><h3>${draft.house?(editing?'Edit the rental':'Add the rental'):editing?'Edit expense':'New expense'}</h3>
+  <label>What was it?<input id="fItem" value="${esc(draft.item)}" placeholder="Groceries, zoo tickets, parking" required></label>
+  <div class="two"><label>Amount ($)<input id="fAmt" inputmode="decimal" value="${esc(draft.amount)}" placeholder="0.00" required></label>
+  <label>${draft.house?'Booked by':'Paid by'}<select id="fPaid">${optsHouseholds(draft.paidBy)}</select></label>
+  <label>Date<input id="fDate" type="date" value="${esc(draft.date)}"></label></div>
+  <div class="shares"><div style="font-weight:600;font-size:14px">How should it be split?</div>
+  <div class="seg" role="group" aria-label="How to split"><button type="button" data-act="mode" data-m="even" class="${draft.mode==='even'?'on':''}">Split evenly</button><button type="button" data-act="mode" data-m="custom" class="${draft.mode==='custom'?'on':''}">Custom split</button></div>
+  ${draft.mode==='custom'?'<div class="hint">Use 0 if a household sat out, or add a share for each extra ticket (like an older kid).</div>':''}
+  <div id="shareRows">${sharesHtml()}</div>
+  ${draft.mode==='custom'?'<div class="bar"><button type="button" class="b ghost small" data-act="allone">Reset to 1 each</button></div>':''}</div>
+  <div class="bar" style="margin:0"><button class="b" type="submit">${editing?'Save changes':draft.house?'Add the rental':'Add expense'}</button><button type="button" class="b ghost" data-act="cancel">Cancel</button></div></form>`;
+}
+function vExpenses(){
+  let h=banner()+moneyNav()+band('Expenses','mon');
+  if(!households().length)return h+'<a class="b" href="#setup">Add households</a>';
+  if(draft)h+=expenseForm();else if(!readOnly)h+='<div class="bar"><button class="b" data-act="newexp">+ Add an expense</button></div>';
+  const list=[...S.expenses].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
+  if(!list.length)return h+'<p class="empty">No expenses yet.</p>';
+  const ids=households().map(c=>c.id);
+  for(const e of list){const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0);
+    const who=inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>';
+    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">House</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
+  return h+`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`;
+}
+function vPayments(){
+  let h=banner()+moneyNav()+band('Payments','mon','Money one household sent another, like a Venmo to pay someone back. These don\'t count toward the trip total.');
+  const cs=households();if(cs.length<2)return h+'<p class="empty">Add at least two households first.</p>';
+  if(!readOnly)h+=`<form class="box" id="pf"><div class="two"><label>From<select id="pFrom">${optsHouseholds(me||cs[0].id)}</select></label><label>To<select id="pTo">${optsHouseholds(cs.find(c=>c.id!==(me||cs[0].id))?.id)}</select></label><label>Amount ($)<input id="pAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="pDate" type="date" value="${today()}"></label></div><label>Note <span class="hint">optional</span><input id="pNote" placeholder="Zoo tickets"></label><div class="bar" style="margin:0"><button class="b" type="submit">Record payment</button></div></form>`;
+  const list=[...S.payments].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
+  if(!list.length)return h+'<p class="empty">No payments recorded yet.</p>';
+  for(const p of list)h+=`<div class="row"><div><div class="t">${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</div><div class="m">${fmtDate(p.date)}${p.house?' · house':''}${p.note?' · '+esc(p.note):''}</div></div><div class="a">${money(Number(p.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b danger small" data-act="del" data-col="payments" data-id="${esc(p.id)}">Delete</button></div>`}</div>`;
+  return h;
+}
+
+/* ---------- Setup ---------- */
+function vSetup(){
+  const cs=households(),used=new Set();
+  S.expenses.forEach(e=>{used.add(e.paidBy);Object.keys(e.shares||{}).forEach(k=>{if(Number(e.shares[k])>0)used.add(k)})});
+  S.payments.forEach(p=>{used.add(p.from);used.add(p.to)});
+  let h=banner()+band('Trip setup','lav');
+  if(readOnly)return h+band('Households','lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
+  const s=S.settings||{};
+  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" value="${esc(s.name||'')}" placeholder="Let's go to the beach"></label><label>House<input id="tPlace" value="${esc(s.place||'')}" placeholder="Ping Pong Pool House"></label><label>Address<input id="tAddr" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><label>Shared playlist link <span class="hint">optional, starts with https://</span><input id="tPl" value="${esc(s.playlist||'')}" placeholder="https://open.spotify.com/playlist/…"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
+  const hi=s.houseInfo||{};
+  h+=band('House info','lav','Shows on everyone\'s My stuff tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
+  h+=`<form class="box" id="hif"><div class="two"><label>Check-in<input id="hiIn" value="${esc(hi.checkin||'')}" placeholder="4 pm Saturday"></label><label>Checkout<input id="hiOut" value="${esc(hi.checkout||'')}" placeholder="10 am Saturday"></label><label>Door code<input id="hiCode" value="${esc(hi.code||'')}"></label><label>Parking<input id="hiPark" value="${esc(hi.parking||'')}" placeholder="Driveway fits 3, street after 6"></label><label>Wifi name<input id="hiWifi" value="${esc(hi.wifi||'')}"></label><label>Wifi password<input id="hiPw" value="${esc(hi.wifiPw||'')}"></label></div><label>Good to know <span class="hint">house rules, trash day, checkout chores</span><textarea id="hiNotes">${esc(hi.notes||'')}</textarea></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save house info</button></div></form>`;
+  h+=`<div class="bar"><button class="b ghost" data-act="openq">Open the welcome questionnaire</button><span class="hint">The questions each person sees the first time they open the trip.</span></div>`;
+  h+=band('Households','lav');
+  h+=cs.map(c=>`<div class="row"><div><label class="hint" for="n_${esc(c.id)}">${dotOf(c.id)} Household name</label><input id="n_${esc(c.id)}" value="${esc(c.name)}"></div><div class="a"></div><div class="acts"><button class="b ghost small" data-act="rename" data-id="${esc(c.id)}">Save</button>${used.has(c.id)?'<span class="hint" style="align-self:center">Has money entries, can\'t remove</span>':`<button class="b danger small" data-act="rmhousehold" data-id="${esc(c.id)}">Remove</button>`}</div></div>`).join('');
+  return h+`<form class="box" id="cf"><label>Add a household<input id="cNew" placeholder="Amy & Collin" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">Add</button></div></form>`+setupExtras();
+}
+
+
+/* ---------- Welcome questionnaire ---------- */
+let Q=null;
+const qSkipped=()=>{try{return localStorage.getItem(qKey())==='1'}catch(e){return false}};
+function maybeQuestionnaire(){if(Q||readOnly||qSkipped())return;if(!households().length||!tripDays().length)return;const a=S.travel.find(x=>x.id===me);if(me&&a&&a.onboarded)return;openQ()}
+function openQ(){const a=S.travel.find(x=>x.id===me)||{},p=profOf(me);Q={step:me?1:0,me,adults:p.adults??2,kids:p.kids??0,ages:p.ages||'',needs:p.needs||'',pay:{...(p.pay||{})},mode:a.mode||'drive',from:a.from||'',aDate:a.arriveDate||S.settings?.start||'',aTime:a.arriveTime||'',lDate:a.departDate||S.settings?.end||'',lTime:a.departTime||'',note:a.note||'',nights:[],meal:'',claims:[],ideas:['','','']};renderQ()}
+const QSTEPS=['who','crew','travel','dinner','items','ideas','pay'];
+function qSync(){if(!Q)return;const g=id=>$('#'+id);const map={qFrom:'from',qADate:'aDate',qATime:'aTime',qLDate:'lDate',qLTime:'lTime',qNote:'note',qMeal:'meal',qAd:'adults',qKd:'kids',qAges:'ages',qNeeds:'needs'};PAY.forEach(([k])=>{if(g('qp_'+k))Q.pay[k]=g('qp_'+k).value});for(const[k,v] of Object.entries(map))if(g(k))Q[v]=g(k).value;[0,1,2].forEach(i=>{if(g('qIdea'+i))Q.ideas[i]=g('qIdea'+i).value})}
+function renderQ(){
+  const w=$('#qwrap');if(!Q){w.innerHTML='';document.body.style.overflow='';return}
+  document.body.style.overflow='hidden';const s=QSTEPS[Q.step],name=S.settings?.name||'the trip';let b='';
+  if(s==='who')b=`<h2>Welcome to ${esc(name)}</h2><p class="lead">A few quick questions so the plan fills itself in. About two minutes. First, which household are you?</p><div class="pick">${households().map(c=>`<button data-act="qme" data-id="${esc(c.id)}" class="${Q.me===c.id?'on':''}">${esc(c.name)}</button>`).join('')}</div>`;
+  if(s==='crew')b=`<h2>Who's coming?</h2><p class="lead">Helps the cooks plan, and flags kid tickets, cribs and car seats.</p><div class="grid"><div class="two"><label>Adults<input id="qAd" type="number" min="0" max="20" inputmode="numeric" value="${esc(Q.adults)}"></label><label>Kids<input id="qKd" type="number" min="0" max="20" inputmode="numeric" value="${esc(Q.kids)}"></label></div><label>Kids' ages <span class="hint">optional</span><input id="qAges" value="${esc(Q.ages)}" placeholder="4, 2, 8 months"></label><label>Any food needs? <span class="hint">allergies or things you don't eat</span><input id="qNeeds" value="${esc(Q.needs)}" placeholder="Peanut allergy, vegetarian, no shellfish"></label></div>`;
+  if(s==='travel')b=`<h2>How are you getting there?</h2><p class="lead">So everyone knows when to expect you.</p><div class="pick"><button data-act="qmode" data-m="drive" class="${Q.mode==='drive'?'on':''}">Driving</button><button data-act="qmode" data-m="fly" class="${Q.mode==='fly'?'on':''}">Flying</button></div><div class="grid">${Q.mode==='drive'?`<label>Driving from<input id="qFrom" value="${esc(Q.from)}" placeholder="Cincinnati"></label>`:''}<div class="two"><label>${Q.mode==='fly'?'Landing':'Getting in'}<input id="qADate" type="date" value="${esc(Q.aDate)}"></label><label>Around what time?<input id="qATime" type="time" value="${esc(Q.aTime)}"></label><label>${Q.mode==='fly'?'Flying out':'Heading home'}<input id="qLDate" type="date" value="${esc(Q.lDate)}"></label><label>Time<input id="qLTime" type="time" value="${esc(Q.lTime)}"></label></div><label>Anything else? <span class="hint">optional</span><input id="qNote" value="${esc(Q.note)}" placeholder="Room for a cooler, stopping for groceries"></label></div>`;
+  if(s==='dinner'){const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef);
+    b=`<h2>Want to make a dinner?</h2><p class="lead">${open.length?'These nights still need makers. Pick one, or skip this.':'Every night already has makers. Nice. Skip ahead.'}</p><div class="pick">${open.map(d=>`<button data-act="qnight" data-d="${d}" class="${Q.nights.includes(d)?'on':''}">${fmtDay(d)}</button>`).join('')}</div>${open.length?`<label>What might you make? <span class="hint">optional</span><input id="qMeal" value="${esc(Q.meal)}" placeholder="Tacos, pasta, grill night"></label>`:''}`}
+  if(s==='items'){const items=S.items.filter(x=>(x.kind!=='grocery'||x.group==='Bulk buys')&&!whoArr(x).length&&!x.got);const groups=grouped(items.map(x=>x.kind==='grocery'?{...x,group:'Bulk buys'}:x));
+    b=`<h2>What can you bring?</h2><p class="lead">${items.length?'Nobody has claimed these yet. Tap anything you can cover.':'Everything is already claimed. You can add more later under Packing.'}</p>${groups.map(([g,its])=>`<div class="gh">${esc(g)}</div><div class="pick">${its.map(x=>`<button data-act="qclaim" data-id="${esc(x.id)}" class="${Q.claims.includes(x.id)?'on':''}">${esc(x.item)}</button>`).join('')}</div>`).join('')}`}
+  if(s==='pay')b=`<h2>How do you like to get paid?</h2><p class="lead">When someone owes you, they'll get a button that opens the app with the amount filled in. Add any you use.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="qp_${k}" value="${esc(Q.pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div>`;
+  if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can +1 them. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}" placeholder="${['Sunset boat tour','Mini golf night','Farmers market'][i]}">`).join('')}</div>`;
+  const last=Q.step===QSTEPS.length-1;
+  w.innerHTML=`<div class="qback" role="dialog" aria-modal="true" aria-label="Trip questionnaire"><div class="q"><div class="prog">${QSTEPS.map((_,i)=>`<i class="${i<=Q.step?'on':''}"></i>`).join('')}</div>${b}<div class="foot"><button class="skip" data-act="qskip">${s==='who'?'Skip for now':'Finish later'}</button><div class="bar" style="margin:0">${Q.step>0?'<button class="b ghost" data-act="qback">Back</button>':''}<button class="b" data-act="${last?'qdone':'qnext'}" ${s==='who'&&!Q.me?'disabled':''}>${last?'Done':'Next'}</button></div></div></div></div>`;
+  w.querySelector('.q').scrollTop=0;
+}
+async function finishQ(){
+  qSync();const m=Q.me;if(!m){Q=null;renderQ();return}
+  me=m;try{localStorage.setItem(meKey(),me);localStorage.setItem(qKey(),'1')}catch(e){}
+  const a=S.travel.find(x=>x.id===m)||{};
+  await store.put('travel',m,{...strip(a),mode:Q.mode,from:Q.mode==='drive'?Q.from.trim():'',arriveDate:Q.aDate,arriveTime:Q.aTime,departDate:Q.lDate,departTime:Q.lTime,note:Q.note.trim(),onboarded:true});
+  {const old=profOf(m);await store.put('profiles',m,{...strip(old),adults:Math.max(0,Number(Q.adults)||0),kids:Math.max(0,Number(Q.kids)||0),ages:String(Q.ages).trim(),needs:String(Q.needs).trim(),pay:Object.fromEntries(PAY.map(([k])=>[k,String(Q.pay[k]||'').trim()]))})}
+  for(const d of Q.nights){const r=S.dinners.find(x=>x.id===d)||{};if(r.chef)continue;await store.put('dinners',d,{dinner:r.dinner||Q.meal.trim(),drink:r.drink||'',plan:r.plan||'',chef:m})}
+  for(const id of Q.claims){const x=S.items.find(i=>i.id===id);if(!x)continue;const w=whoArr(x);if(!w.includes(m))await store.put('items',x.id,{...strip(x),who:[...w,m]})}
+  for(const t of Q.ideas.map(t=>t.trim()).filter(Boolean))await store.put('ideas',newId(),{title:t,note:'',link:'',by:m,votes:[m],day:'',time:'',createdAt:Date.now()});
+  Q=null;renderQ();render();
+}
+
+/* ---------- Render + events ---------- */
+function render(){
+  pending=false;
+  if(!trip)return renderHome();
+  document.body.classList.remove('home');
+  if(!S.ready){$('#main').innerHTML=S.stale?'<div class="note warn">Can\'t reach the trip right now. Check your internet connection. This page keeps trying.</div>':'<p class="empty">Loading the trip…</p>';return}
+  if(S.missing)return renderMissing();
+  const s=S.settings||{},name=s.name||'Trip Planner';$('#tripName').textContent=name;document.title=name;
+  const when=fmtRange(s.start,s.end);
+  $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
+  const pl=String(s.playlist||'');$('#plWrap').innerHTML=pl.startsWith('https://')?`<a class="playlist" href="${esc(pl)}" target="_blank" rel="noopener">Add songs to the playlist</a>`:'';
+  const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
+  document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
+  const V={mine:vMine,plans:vPlans,meals:vMeals,packing:vPacking,groceries:vGroceries,travel:vTravel,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
+  $('#main').innerHTML=(V[view]||vMeals)();
+  if(!Q&&S.ready&&!S.stale)setTimeout(maybeQuestionnaire,0);
+}
+function rerenderShares(){const el=$('#shareRows');if(el)el.innerHTML=sharesHtml()}
+const store={
+  async put(col,id,data){if(readOnly)return;try{await backend.put(col,id,data)}catch(e){fail(e)}},
+  async del(col,id){if(readOnly)return;try{await backend.del(col,id)}catch(e){fail(e)}}
+};
+function fail(e){console.error(e);alertNote(String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
+function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const strip=x=>{const{id,...rest}=x;return rest};
+const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const soft=()=>{busy()?pending=true:render()};
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
+const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
+
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='method'){method=b.dataset.m;render()}
+  else if(a==='newexp'){editing=null;draft=blankDraft();render();$('#fItem')?.focus()}
+  else if(a==='newhouse'){nextDraft=blankDraft({item:'House rental',house:true,date:S.settings?.start||today()});location.hash='#expenses'}
+  else if(a==='editexp'){const e=S.expenses.find(x=>x.id===b.dataset.id);if(!e)return;const sh={...(e.shares||{})},even=households().every(c=>Number(sh[c.id])===1);
+    const d={item:e.item||'',amount:String(e.amount??''),date:e.date||today(),paidBy:e.paidBy,mode:even?'even':'custom',shares:sh,house:!!e.house,id:e.id};
+    if(view!=='expenses'){nextDraft=d;location.hash='#expenses';return}editing=e.id;draft=d;render();window.scrollTo({top:0,behavior:'smooth'})}
+  else if(a==='cancel'){draft=null;editing=null;render()}
+  else if(a==='sh'){syncDraft();const id=b.dataset.id;draft.shares[id]=Math.max(0,Math.min(20,(draft.shares[id]||0)+Number(b.dataset.d)));rerenderShares()}
+  else if(a==='allone'){syncDraft();households().forEach(c=>draft.shares[c.id]=1);rerenderShares()}
+  else if(a==='mode'){syncDraft();draft.mode=b.dataset.m;if(draft.mode==='custom'&&!households().some(c=>draft.shares[c.id]>0))households().forEach(c=>draft.shares[c.id]=1);render()}
+  else if(a==='del'){const key=b.dataset.col+b.dataset.id;if(armed!==key){armed=key;const o=b.textContent;b.textContent=b.classList.contains('x')?'Remove?':'Tap again to delete';b.style.width='auto';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o;b.style.width=''}},3000);return}armed=null;await store.del(b.dataset.col,b.dataset.id)}
+  else if(a==='markpaid'){b.disabled=true;b.textContent='Saving…';await store.put('payments',newId(),{from:b.dataset.f,to:b.dataset.t,amount:Number(b.dataset.a),date:today(),note:'Settled up',createdAt:Date.now()})}
+  else if(a==='editday'){editDay=b.dataset.d;render();$('#dChef')?.focus()}
+  else if(a==='cancelday'){editDay=null;render()}
+  else if(a==='editarr'){editArr=b.dataset.id;render()}
+  else if(a==='cancelarr'){editArr=null;render()}
+  else if(a==='tmode'){const m=b.dataset.m;$('#tMode').value=m;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#fromWrap').hidden=m==='fly';$('#arrLbl').textContent=m==='fly'?'Lands':'Gets in';$('#depLbl').textContent=m==='fly'?'Flies out':'Heads home'}
+  else if(a==='claim'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first, at the top of the list.');$('#meSel')?.focus();return}
+    const w=whoArr(x);await store.put('items',x.id,{...strip(x),who:w.includes(me)?w.filter(i=>i!==me):[...w,me]})}
+  else if(a==='got'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('items',x.id,{...strip(x),got:b.checked})}
+  else if(a==='mtab'){mealTab=b.dataset.m;try{localStorage.setItem('mealTab',mealTab)}catch(e){}render()}
+  else if(a==='cleargot'){const key='cleargot';if(armed!==key){armed=key;b.textContent='Tap again to clear checked items';return}armed=null;for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got&&(b.dataset.g==='bulk')===isBulk(x)))await store.del('items',x.id)}
+  else if(a==='gtab'){groTab=b.dataset.g;try{localStorage.setItem('groTab',groTab)}catch(e){}render()}
+  else if(a==='editplan'){planEdit=true;render()}
+  else if(a==='cancelplan'){planEdit=false;render()}
+  else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
+  else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:'House',house:true,createdAt:Date.now()})}
+  else if(a==='pltab'){planTab=b.dataset.t;try{localStorage.setItem('planTab',planTab)}catch(e){}render()}
+  else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on My stuff) so your +1 counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
+  else if(a==='sched'){schedIdea=b.dataset.id;render()}
+  else if(a==='cancelsched'){schedIdea=null;render()}
+  else if(a==='unsched'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('ideas',x.id,{...strip(x),day:'',time:''})}
+  else if(a==='addplan'){addPlanDay=b.dataset.d;render();$('#daTitle')?.focus()}
+  else if(a==='canceladd'){addPlanDay=null;render()}
+  else if(a==='qme'){Q.me=b.dataset.id;renderQ()}
+  else if(a==='qmode'){qSync();Q.mode=b.dataset.m;renderQ()}
+  else if(a==='qnight'){qSync();const d=b.dataset.d;Q.nights=Q.nights.includes(d)?Q.nights.filter(x=>x!==d):[...Q.nights,d];renderQ()}
+  else if(a==='qclaim'){const id=b.dataset.id;Q.claims=Q.claims.includes(id)?Q.claims.filter(x=>x!==id):[...Q.claims,id];b.classList.toggle('on')}
+  else if(a==='qnext'){qSync();if(Q.step===0&&!Q.me)return;Q.step++;renderQ()}
+  else if(a==='qback'){qSync();Q.step--;renderQ()}
+  else if(a==='qskip'){qSync();if(Q.me&&Q.step>0){await finishQ();return}try{localStorage.setItem(qKey(),'1')}catch(e){}Q=null;renderQ()}
+  else if(a==='qdone'){b.disabled=true;b.textContent='Saving…';await finishQ()}
+  else if(a==='openq'){try{localStorage.removeItem(qKey())}catch(e){}openQ()}
+  else if(a==='pickme'){me=b.dataset.id;try{localStorage.setItem(meKey(),me)}catch(e){}render()}
+  else if(a==='switchme'){ev.preventDefault();me='';try{localStorage.removeItem(meKey())}catch(e){}render()}
+  else if(a==='editcrew'){editCrew=true;render();$('#cAd')?.focus()}
+  else if(a==='cancelcrew'){editCrew=false;render()}
+  else if(a==='copy'){const v=b.dataset.v||'';try{await navigator.clipboard.writeText(v);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1500)}catch(e){alertNote('Copy didn\'t work here. It\'s: '+v)}}
+  else if(a==='ptab'){packTab=b.dataset.g;try{localStorage.setItem('packTab',packTab)}catch(e){}render()}
+  else if(a==='newcat'){addingCat=true;render();$('#catName')?.focus()}
+  else if(a==='cancelcat'){addingCat=false;render()}
+  else if(a==='rmcat'){const g=b.dataset.g,key='cat'+g;if(armed!==key){armed=key;b.textContent='Tap again to remove '+g;return}armed=null;const cats=packCats().filter(x=>x!==g);packTab=cats[0]||'';await saveSettings({...S.settings,packGroups:cats})}
+  else if(a==='rename'){const v=$('#n_'+CSS.escape(b.dataset.id))?.value.trim();if(!v)return;await saveSettings({...S.settings,households:households().map(c=>c.id===b.dataset.id?{...c,name:v}:c)})}
+  else if(a==='rmhousehold'){const key='rm'+b.dataset.id;if(armed!==key){armed=key;b.textContent='Tap again to remove';return}armed=null;await saveSettings({...S.settings,households:households().filter(c=>c.id!==b.dataset.id)})}
+});
+function syncDraft(){if(!draft)return;const i=$('#fItem'),m=$('#fAmt'),p=$('#fPaid'),d=$('#fDate');if(i)draft.item=i.value;if(m)draft.amount=m.value;if(p)draft.paidBy=p.value;if(d)draft.date=d.value}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&Q){Q=null;renderQ()}});
+document.addEventListener('input',ev=>{if(ev.target.id==='fAmt'){syncDraft();rerenderShares()}});
+document.addEventListener('change',ev=>{if(ev.target.id==='meSel'){me=ev.target.value;try{localStorage.setItem(meKey(),me)}catch(e){}render()}});
+const amtCheck=(el,ex)=>{el.setCustomValidity('Enter an amount like '+ex);el.reportValidity();el.setCustomValidity('')};
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id==='newtrip')return;
+  ev.preventDefault();const f=ev.target;
+  // Submitting by pressing Enter leaves the cursor in the form, which would hold off screen updates.
+  if(f.contains(document.activeElement))document.activeElement.blur();
+  if(f.id==='ef'){syncDraft();const amt=parseAmt(draft.amount);if(!amt)return amtCheck($('#fAmt'),'125.50');
+    if(draft.mode==='even')draft.shares=Object.fromEntries(households().map(c=>[c.id,1]));
+    if(!households().some(c=>draft.shares[c.id]>0))return alertNote('Give at least one household a share.');
+    const id=editing||newId(),old=S.expenses.find(x=>x.id===id);
+    const data={item:draft.item.trim()||'Expense',amount:amt,paidBy:draft.paidBy,date:draft.date||today(),shares:draft.shares,createdAt:old?.createdAt||Date.now()};
+    if(draft.house){data.house=true;if(old){if(old.parts)data.parts=old.parts;if(old.dueDates)data.dueDates=old.dueDates}}const goHouse=draft.house;
+    draft=null;editing=null;await store.put('expenses',id,data);if(goHouse)location.hash='#house'}
+  else if(f.id==='pf'){const from=$('#pFrom').value,to=$('#pTo').value,amt=parseAmt($('#pAmt').value);
+    if(from===to)return alertNote('Pick two different households.');if(!amt)return amtCheck($('#pAmt'),'109.00');
+    await store.put('payments',newId(),{from,to,amount:amt,date:$('#pDate').value||today(),note:$('#pNote').value.trim(),createdAt:Date.now()})}
+  else if(f.id==='hpf'){const e=houseExp(),amt=parseAmt($('#hAmt').value);if(!e)return;if(!amt)return amtCheck($('#hAmt'),'1200.00');
+    await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:'House',house:true,createdAt:Date.now()})}
+  else if(f.id==='tf'){const pl=$('#tPl').value.trim();if(pl&&!pl.startsWith('https://'))return alertNote('The playlist link needs to start with https://');
+    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),playlist:pl,start:$('#tStart').value,end:$('#tEnd').value})}
+  else if(f.id==='planf'){const e=houseExp();if(!e)return;const n=Number($('#plParts').value)||1,dd=[...Array(n)].map((_,k)=>$('#plD'+k)?.value||'');planEdit=false;await store.put('expenses',e.id,{...strip(e),parts:n,dueDates:dd});render()}
+  else if(f.id==='ideaf'){const t=$('#iTitle').value.trim(),l=$('#iLink').value.trim();if(!t)return;if(l&&!l.startsWith('https://'))return alertNote('Links need to start with https://');await store.put('ideas',newId(),{title:t,note:$('#iNote').value.trim(),link:l,by:me||'',votes:me?[me]:[],day:'',time:'',createdAt:Date.now()})}
+  else if(f.classList.contains('sched')&&f.dataset.id){const x=S.ideas.find(i=>i.id===f.dataset.id);if(!x)return;schedIdea=null;await store.put('ideas',x.id,{...strip(x),day:$('#sDay').value,time:$('#sTime').value});render()}
+  else if(f.id==='dayadd'){const t=$('#daTitle').value.trim();if(!t)return;const d=f.dataset.d;addPlanDay=null;await store.put('ideas',newId(),{title:t,note:'',link:'',by:me||'',votes:[],day:d,time:$('#daTime').value,createdAt:Date.now()});render()}
+  else if(f.id==='crewf'){const pay={};PAY.forEach(([k])=>pay[k]=$('#pay_'+k).value.trim());const old=profOf(me);editCrew=false;await store.put('profiles',me,{...strip(old),adults:Math.max(0,Number($('#cAd').value)||0),kids:Math.max(0,Number($('#cKd').value)||0),ages:$('#cAges').value.trim(),needs:$('#cNeeds').value.trim(),pay});render()}
+  else if(f.id==='hif'){await saveSettings({...S.settings,houseInfo:{checkin:$('#hiIn').value.trim(),checkout:$('#hiOut').value.trim(),code:$('#hiCode').value.trim(),parking:$('#hiPark').value.trim(),wifi:$('#hiWifi').value.trim(),wifiPw:$('#hiPw').value.trim(),notes:$('#hiNotes').value.trim()}});alertNote('House info saved.')}
+  else if(f.id==='catf'){const v=$('#catName').value.trim();if(!v)return;const cats=packCats();addingCat=false;packTab=v;try{localStorage.setItem('packTab',v)}catch(e){}if(cats.some(c=>c.toLowerCase()===v.toLowerCase())){packTab=cats.find(c=>c.toLowerCase()===v.toLowerCase());render();return}await saveSettings({...S.settings,packGroups:[...cats,v]});render()}
+  else if(f.id==='cf'){const v=$('#cNew').value.trim();if(!v)return;await saveSettings({...(S.settings||{}),households:[...households(),{id:'c'+newId(),name:v}]})}
+  else if(f.id==='dayf'){const d=f.dataset.d,r0=S.dinners.find(x=>x.id===d)||{};editDay=null;await store.put('dinners',d,{chef:$('#dChef').value,dinner:$('#dDinner').value.trim(),drink:$('#dDrink').value.trim(),plan:r0.plan||''});render()}
+  else if(f.id==='arrf'){const id=f.dataset.id,mode=$('#tMode').value;editArr=null;await store.put('travel',id,{mode,from:mode==='drive'?$('#tFrom').value.trim():'',arriveDate:$('#aDate').value,arriveTime:$('#aTime').value,departDate:$('#lDate').value,departTime:$('#lTime').value,note:$('#aNote').value.trim()});render()}
+  else if(f.dataset.food){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('food',newId(),{meal:f.dataset.food,item:it,where:f.querySelector('[name=where]').value.trim(),createdAt:Date.now()})}
+  else if(f.dataset.kind){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('items',newId(),{item:it,kind:f.dataset.kind,group:(f.querySelector('[name=group]')?.value||'').trim(),who:[],got:false,createdAt:Date.now()})}
+});
+
+
+
+/* ---------- Opening a trip ---------- */
+// Addresses look like  #<trip secret>/<screen>,  for example  #8fK2…/meals.
+// The secret sits after the #, so browsers never send it to the web host.
+// Links inside the app are plain  #meals  and get the trip added back here.
+const VIEWS=['mine','plans','meals','packing','groceries','travel','balances','house','expenses','payments','setup'];
+const ALIAS={week:'meals',bring:'packing',arrivals:'travel'};
+const M3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtRange(s,e){const a=pd(s),b=pd(e);if(!a||!b)return'';return M3[a.getMonth()]+' '+a.getDate()+'–'+(a.getMonth()===b.getMonth()?'':M3[b.getMonth()]+' ')+b.getDate()}
+
+function parseHash(){
+  let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}
+  const[a,b]=h.split('/');
+  return backend.isSecret(a)?{secret:a,v:b||''}:{secret:'',v:a||''};
+}
+function openTripPage(secret){
+  closeTrip();closeTrip=()=>{};trip=secret;S=blankS();Q=null;renderQ();me='';pinState='none';readOnly=false;
+  if(!secret)return;
+  created='';
+  try{me=localStorage.getItem(meKey())||''}catch(e){}
+  closeTrip=backend.openTrip(secret,
+    snap=>{const first=!S.ready;Object.assign(S,snap,{ready:true,missing:false,stale:false});rememberTrip();first?render():soft()},
+    (status,detail)=>{if(status==='pin'){const was=readOnly;pinState=detail;readOnly=['missing','wrong','locked'].includes(detail);if(detail==='wrong'){try{localStorage.removeItem(pinKey())}catch(e){}}if(S.ready&&was!==readOnly)render()}
+      else if(status==='missing'){S.missing=true;S.ready=true;render()}else if(status==='stale'){if(!S.stale){S.stale=true;S.ready?soft():render()}}else if(status==='ok'&&S.stale){S.stale=false;soft()}},
+    (()=>{try{return localStorage.getItem(pinKey())||''}catch(e){return''}})());
+}
+function route(){
+  let{secret,v}=parseHash();
+  if(!secret&&trip&&VIEWS.includes(ALIAS[v]||v)){history.replaceState(null,'','#'+trip+'/'+v);secret=trip}
+  if(secret!==trip)openTripPage(secret);
+  v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
+  draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
+  editDay=null;editArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;
+  render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
+}
+function renderMissing(){
+  $('#tripName').textContent='Trip not found';$('#tripSub').textContent='';document.title='Trip not found';$('#plWrap').innerHTML='';
+  $('#main').innerHTML=`<p>We couldn't find a trip at this link. Check that you copied the whole link, or ask whoever sent it for a fresh copy.</p>${practice?'<p class="hint">In practice mode, trips only open in the browser they were started in.</p>':''}<a class="b" href="#">Go to your trips</a>`;
+}
+
+/* ---------- Trips this device remembers ---------- */
+const TRIPS_KEY='tp:trips';
+function myTrips(){try{const a=JSON.parse(localStorage.getItem(TRIPS_KEY)||'[]');return Array.isArray(a)?a.filter(t=>t&&backend.isSecret(t.secret)):[]}catch(e){return[]}}
+function saveTrips(list){try{localStorage.setItem(TRIPS_KEY,JSON.stringify(list.slice(0,50)))}catch(e){}}
+function remember(secret,s){saveTrips([{secret,name:s.name||'Trip',place:s.place||'',start:s.start||'',end:s.end||''},...myTrips().filter(t=>t.secret!==secret)])}
+function rememberTrip(){if(trip&&S.settings)remember(trip,S.settings)}
+
+/* ---------- Home page ---------- */
+let created='';   // secret of a trip just started on this page
+const hhInput=(v='')=>`<input class="ntHH" value="${esc(v)}" aria-label="Household name" placeholder="Zac & Kara" maxlength="60">`;
+function renderHome(){
+  document.body.classList.add('home');document.title='Trip Planner';
+  $('#tripName').textContent='Trip Planner';
+  $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
+  $('#plWrap').innerHTML='';
+  let h='';
+  if(backend.configProblem)h+=`<div class="note warn"><b>Setup problem:</b> ${esc(backend.configProblem)}</div>`;
+  if(practice)h+='<div class="note">Practice mode: trips you start here are saved only in this browser on this device.</div>';
+  if(created){
+    const link=location.origin+location.pathname+'#'+created;
+    h+=band('Your trip is ready','grn','Send this link to your group. Anyone with it can see and change the trip, so share it only with them.');
+    h+=`<div class="mcard"><div class="sharelink">${esc(link)}</div><div class="bar"><button class="b" data-act="copy" data-v="${esc(link)}">Copy link</button><a class="b ghost" href="#${esc(created)}">Open the trip</a></div></div>`;
+  }else{
+    h+=band('Start a trip','grn','Takes a minute. You can change all of this later.');
+    h+=`<form class="box" id="newtrip"><label>Trip name<input id="ntName" required maxlength="80" placeholder="Beach week 2027"></label>
+    <label>House name <span class="hint">optional</span><input id="ntPlace" maxlength="80" placeholder="Ping Pong Pool House"></label>
+    <div class="two"><label>Check-in<input id="ntStart" type="date"></label><label>Checkout<input id="ntEnd" type="date"></label></div>
+    <div><div style="font-weight:600;font-size:14px">Households</div><div class="hint">Each couple or family who'll split costs together, like "Banjo" or "Zac &amp; Kara."</div></div>
+    <div id="ntList" style="display:grid;gap:8px">${hhInput()}${hhInput()}${hhInput()}</div>
+    <div class="bar" style="margin:0"><button type="button" class="b ghost small" data-act="nthh">+ Add another household</button></div>
+    <div class="bar" style="margin:0"><button class="b" type="submit">Start the trip</button></div></form>`;
+  }
+  const list=myTrips();
+  if(list.length){
+    h+=band('Your trips','blu','Trips opened on this device.');
+    for(const t of list)h+=`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(fmtRange(t.start,t.end))}</span></h3>${t.place?`<p>${esc(t.place)}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
+  }
+  $('#main').innerHTML=h;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='nthh'){$('#ntList').insertAdjacentHTML('beforeend',hhInput());$('#ntList').lastElementChild.focus()}
+  else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
+});
+document.addEventListener('submit',async ev=>{
+  if(ev.target.id!=='newtrip')return;ev.preventDefault();
+  const name=$('#ntName').value.trim(),place=$('#ntPlace').value.trim(),start=$('#ntStart').value,end=$('#ntEnd').value;
+  const names=[...document.querySelectorAll('.ntHH')].map(i=>i.value.trim()).filter(Boolean);
+  if(!name)return;
+  if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
+  if(!names.length)return alertNote('Add at least one household.');
+  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return alertNote('Two households have the same name.');
+  const settings={name,place,address:'',playlist:'',start,end,households:names.map(n=>({id:'h'+newId(),name:n})),packGroups:[...DEF_CATS],houseInfo:{}};
+  const btn=ev.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
+  try{created=await backend.createTrip(settings);remember(created,settings);renderHome();window.scrollTo(0,0)}
+  catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Check your connection and try again.')}
+});
+
+/* ---------- Trip setup extras: edit PIN, start a new trip from this one, back up ---------- */
+function setupExtras(){
+  let h='';
+  if(!readOnly){
+    h+=band('Edit PIN','lav',pinState==='ok'?'On. People without the PIN can look but can\'t change anything, and the house info is hidden from them.':'Off. Anyone with the link can make changes.');
+    if(practice)h+='<p class="hint">The edit PIN works once Trip Planner is connected to the shared database.</p>';
+    else h+=`<form class="box" id="pinset"><label>${pinState==='ok'?'New PIN':'Choose a PIN'} <span class="hint">6 to 12 digits. Share it only with people who should make changes.</span><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">${pinState==='ok'?'Change PIN':'Turn on edit PIN'}</button>${pinState==='ok'?'<button type="button" class="b ghost small" data-act="pinoff">Turn off edit PIN</button>':''}</div></form>`;
+  }
+  h+=band('Start a new trip from this one','lav','Copies the households, their details, and the packing list with nobody signed up. Leaves out money, meals, plans, travel and house info.');
+  h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" required maxlength="80" placeholder="${esc((S.settings?.name||'Beach week')+' again')}"></label><label>House name <span class="hint">optional</span><input id="cpPlace" maxlength="80" value="${esc(S.settings?.place||'')}"></label><div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
+  h+=band('Back up','lav','Download everything in this trip. CSV opens in Excel, Numbers or Google Sheets. JSON is a complete copy for safekeeping.');
+  h+='<div class="bar"><button class="b ghost small" data-act="exportcsv">Download CSV</button><button class="b ghost small" data-act="exportjson">Download JSON</button></div>';
+  return h;
+}
+
+function download(name,type,text){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+  document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+const fileBase=()=>((S.settings?.name||'trip').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'trip')+'-'+today();
+function tripJson(){
+  const out={exportedFrom:'Trip Planner',exportedAt:new Date().toISOString(),settings:S.settings};
+  for(const c of backend.COLLECTIONS.slice(1))out[c]=S[c];
+  return JSON.stringify(out,null,2);
+}
+/** One spreadsheet cell. Text that a spreadsheet could run as a formula gets a leading ' so it stays text. */
+function csvCell(v){
+  let t=String(v??'');
+  if(/^[=+\-@\t\r]/.test(t)&&!/^-?\d+(\.\d+)?$/.test(t))t="'"+t;
+  return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
+}
+function tripCsv(){
+  const rows=[['Section','Date','What','Who','Amount','Details']],amt=v=>(Number(v)||0).toFixed(2),join=a=>a.filter(Boolean).join('; ');
+  for(const c of households()){const p=profOf(c.id);rows.push(['Household','',c.name,'','',join([p.adults!=null?`${Number(p.adults)||0} adults`:'',Number(p.kids)?`${p.kids} kids${p.ages?' ('+p.ages+')':''}`:'',p.needs?'Food needs: '+p.needs:''])])}
+  for(const e of [...S.expenses].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))
+    rows.push([e.house?'House':'Expense',e.date||'',e.item||'',nameOf(e.paidBy),amt(e.amount),'Split: '+households().filter(c=>Number((e.shares||{})[c.id])>0).map(c=>c.name+(Number(e.shares[c.id])!==1?' x'+e.shares[c.id]:'')).join(', ')]);
+  for(const p of [...S.payments].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))
+    rows.push(['Payment',p.date||'',p.note||'',nameOf(p.from)+' to '+nameOf(p.to),amt(p.amount),p.house?'House payment':'']);
+  for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))
+    rows.push(['Dinner',d.id,d.dinner||'',d.chef?nameOf(d.chef):'','',d.drink?'Drink: '+d.drink:'']);
+  for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
+  for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'+1s: '+voteArr(x).length:''])]);
+  for(const x of [...S.items].sort(byCreated))
+    rows.push([x.kind==='grocery'?(isBulk(x)?'Bulk buy':'Grocery'):'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([x.kind!=='grocery'?x.group:'',x.got?'Done':''])]);
+  for(const a of S.travel)
+    rows.push(['Travel',a.arriveDate||'',a.mode==='fly'?'Flying':'Driving',nameOf(a.id),'',join([a.from?'From '+a.from:'',a.arriveTime?'Arrives '+fmtTime(a.arriveTime):'',a.departDate?'Leaves '+a.departDate+(a.departTime?' '+fmtTime(a.departTime):''):'',a.note])]);
+  return '﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='exportjson')download(fileBase()+'.json','application/json',tripJson());
+  else if(a==='exportcsv')download(fileBase()+'.csv','text/csv;charset=utf-8',tripCsv());
+  else if(a==='pinoff'){
+    if(armed!=='pinoff'){armed='pinoff';b.textContent='Tap again to turn it off';return}armed=null;
+    b.disabled=true;
+    try{await backend.setPin('');try{localStorage.removeItem(pinKey())}catch(e){}pinState='none';render();alertNote('The edit PIN is off. Anyone with the link can make changes.')}
+    catch(e){console.error(e);render();alertNote('That didn\'t work. Try again in a moment.')}
+  }
+});
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;
+  if(f.id==='pinf'){
+    const v=$('#pinIn').value.trim();if(!v)return;const btn=f.querySelector('button');btn.disabled=true;btn.textContent='Checking…';
+    let r='';try{r=await backend.tryPin(v)}catch(e){r='error'}
+    if(r==='ok'){try{localStorage.setItem(pinKey(),v)}catch(e){}pinState='ok';readOnly=false;render()}
+    else if(r==='none'){pinState='none';readOnly=false;render()}
+    else{render();alertNote(r==='locked'?'Too many wrong PINs. Try again in 15 minutes.':r==='error'?'Couldn\'t check the PIN. Try again in a moment.':'That PIN isn\'t right.')}
+  }
+  else if(f.id==='pinset'){
+    const v=$('#pinNew').value.trim();if(!/^[0-9]{6,12}$/.test(v))return alertNote('The PIN needs to be 6 to 12 digits.');
+    const btn=f.querySelector('[type=submit]');btn.disabled=true;
+    try{await backend.setPin(v);try{localStorage.setItem(pinKey(),v)}catch(e){}pinState='ok';render();alertNote('The edit PIN is on. Share it with the people who should make changes.')}
+    catch(e){console.error(e);render();alertNote(String(e.code).startsWith('pin_')?'This device doesn\'t have the current PIN, so it can\'t change it.':'That didn\'t work. Try again in a moment.')}
+  }
+  else if(f.id==='copyf'){
+    const name=$('#cpName').value.trim(),place=$('#cpPlace').value.trim(),start=$('#cpStart').value,end=$('#cpEnd').value;
+    if(!name)return;if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
+    const hs=households().map(c=>({id:c.id,name:c.name})),ids=hs.map(c=>c.id);
+    const settings={name,place,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{}};
+    const docs=[
+      ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>({c:'profiles',i:p.id,d:strip(p)})),
+      ...S.items.filter(x=>x.kind!=='grocery').map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'packing',group:x.group||'',who:whoArr(x).includes('all')?['all']:[],got:false,createdAt:x.createdAt||Date.now()}})),
+    ];
+    const btn=f.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
+    try{const secret=await backend.createTrip(settings,docs);remember(secret,settings);created=secret;location.hash=''}
+    catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the new trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Try again in a moment.')}
+  }
+});
+
+window.addEventListener('hashchange',route);
+route();

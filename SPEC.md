@@ -1,0 +1,130 @@
+# Trip Planner: spec for the open source version
+
+A free, open source web app for planning a group vacation in a shared rental house: meals, plans, packing, groceries, travel and money, all from one link. No accounts.
+
+`reference.html` in this folder is a working prototype of everything below. It was built inside claude.ai, so its data layer (`window.claude.use('db')`) won't work here. Use it for the screens, wording, behavior and money math, and replace the storage.
+
+## Principles
+
+- **No accounts.** Making a trip gives you a private link. Anyone with the link can view and edit. That's the whole sign-in.
+- **Phone first.** Most people open it from a group text. Everything works one-handed at 360px wide.
+- **Plain language, no emoji.** Short labels like "I'll bring it" and "Mark as paid." Color marks each section instead of icons.
+- **Households, not individuals.** The unit is a couple or family ("Banjo," "Zac & Kara"). Each has a headcount.
+- **Simple by default.** The group that inspired this abandoned a spreadsheet because it had too many tabs. Fewer screens, fewer fields, sensible defaults.
+
+## Trips and access
+
+- Home page: "Start a trip." Ask for trip name, house name, dates and household names. Create the trip and show the share link with a Copy button.
+- The link holds an unguessable secret (at least 128 bits, like `/t/8fK2…`). Nobody can list trips or read a trip without its secret. Enforce this on the server or database side (for example, Supabase row level security that checks the secret), not just in the page.
+- Optional edit PIN set by the organizer. Without the PIN the trip is read-only. Off by default.
+- "Who are you?" is a per-device choice (local storage), not a login.
+- Multiple trips: a device remembers trips it has opened ("Your trips" list on the home page).
+- "Start a new trip from this one": copies households, packing categories and items (unclaimed), with no money.
+- Export a trip to CSV or JSON for backup.
+
+## Screens (top tabs, in order)
+
+### 1. My stuff (the default screen)
+One page per household with everything that's theirs:
+- **Money:** next house installment owed ("First half, $1,226.22 to Ellen & Jason, due Mon 2/1"), other money owed, money coming to them. Each with pay buttons and "Mark as paid."
+- **Cooking:** their dinner nights, with headcount ("for about 12 adults and 7 kids") and every household's food needs.
+- **Bringing:** items they claimed, bulk buys they're picking up (with checkboxes), "everyone brings their own" items, and a count of unclaimed items.
+- **Getting there:** their travel summary.
+- **Your crew:** adults, kids, kids' ages, food needs, payment handles. Editable.
+- **House info:** check-in/out, address, door code, wifi and password (with Copy buttons), parking, notes.
+
+### 2. Meals
+Sub-tabs: Dinners, Breakfast, Lunch, Snacks.
+- **Dinners:** one row per night from check-in to the night before checkout. Fields: makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers." The tab shows a count of those.
+- Header line with total headcount and a food-needs note.
+- **Breakfast / Lunch / Snacks:** simple lists, each item with an optional "who or which store."
+
+### 3. Plans
+Sub-tabs: Itinerary, Ideas.
+- **Ideas:** anyone suggests something to do (title, optional details, optional https link). Others give a +1 (one per household). Sorted by votes. "Add to itinerary" picks a day and optional time.
+- **Itinerary:** a card per day with timed items, and that night's dinner at the bottom. "+ Add to Monday" adds directly to a day. Items can be taken off a day (back to Ideas).
+
+### 4. Packing
+- Category sub-tabs. Every new trip starts with Fun & games, Kitchen items, House items. "+ New category" adds others (Beach stuff, Kid stuff). Empty categories can be removed.
+- Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
+- Each tab shows a count of unclaimed items.
+
+### 5. Groceries
+Sub-tabs: At the store, Bulk buys.
+- **At the store:** one plain checklist, checked items drop to the bottom, "Clear checked items."
+- **Bulk buys:** big-box items bought before the trip (a Costco run). Claim "I'll get it," then check off once bought.
+
+### 6. Travel
+- Each household: Driving or Flying. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival.
+
+### 7. Money
+Sub-tabs: Who owes who, House, Expenses, Payments.
+- **Expenses:** item, amount, paid by, date, and the split: "Split evenly" (1 share per household) or "Custom split" (− / + steppers per household; 0 = sat out, extra shares for extra tickets like an older kid). Live per-household amounts while editing.
+- **Payments:** money one household sent another. Not counted as trip spending.
+- **Who owes who:** settle-up list for everything except the house. Two methods (see math). Pay buttons and "Mark as paid" on each line. A note at the top links to the house balance. Cards per household: paid, share, sent, received, balance.
+- **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
+
+### Trip setup
+Trip name, house name, address, dates, shared playlist link (https only), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+
+## Welcome questionnaire
+Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"). Steps:
+1. Which household are you?
+2. Who's coming: adults, kids, kids' ages, food needs.
+3. Getting there: driving or flying, times, note.
+4. Make a dinner: pick from nights with no makers, optional meal idea.
+5. What can you bring: tap unclaimed packing items and bulk buys.
+6. Ideas for things to do: up to three.
+7. How do you like to get paid: Venmo, Cash App, PayPal, Zelle, Apple Cash.
+
+Everything saves into the matching screens. A household that finished it isn't asked again.
+
+## Money math (must match exactly)
+
+- An expense's cost is split by shares: household's part = amount × their shares ÷ total shares. Expenses with zero total shares are left out and flagged.
+- Balance = paid for the group − their share + payments sent − payments received.
+- **Match purchases (default):** for each pair of households A and B, A owes B = (A's share of everything B paid for) − (B's share of everything A paid for) − (payments A sent B) + (payments B sent A). Show only positive results. Each payment traces back to what someone actually bought.
+- **Fewest payments:** greedy match of the largest debtor to the largest creditor until everyone is even.
+- Round to the cent for display. Ignore anything under half a cent.
+- **House:** excluded from Who owes who. Each household's house share is split into equal installments (last one takes the rounding remainder). House payments from a household to the booker count toward the earliest unpaid installment first.
+
+### Test cases
+1. Airbnb $1,000 paid by Marook, rental car $455 paid by Adurel, both split evenly across 5 households. Adurel sends Marook $109 (his $200 Airbnb share minus Marook's $91 car share). Expected: Adurel and Marook are even with each other. Each of the other three pays Marook $200 and Adurel $91.
+2. Same, plus zoo tickets $210 paid by Brory with shares Zelsey 3, Adurel 2, Brory 2, others 0. Expected match-purchases list includes Brory → Adurel $31.00 (Brory's $91 car share minus Adurel's $60 zoo share).
+3. House $14,714.71 booked by Ellen & Jason, 6 households, two halves. Each half is $1,226.22 / $1,226.23. One payment of $1,226.22 from Banjo marks Banjo's first half paid.
+
+## Payment links
+Opened as plain links with the amount filled in. Verify each format still works before launch:
+- Venmo: `https://venmo.com/{username}?txn=pay&amount={0.00}&note={text}`
+- Cash App: `https://cash.app/${cashtag}/{0.00}`
+- PayPal: `https://paypal.me/{name}/{0.00}`
+- Zelle and Apple Cash have no web links: show the phone or email with a Copy button.
+- Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
+
+## Data (one trip = everything below scoped to that trip)
+- trip: name, house name, address, start, end, playlist URL, packing categories (ordered), house info, edit PIN hash (optional)
+- households: name, color, adults, kids, kids' ages, food needs, payment handles
+- dinners: date, makers, meal, drink
+- food ideas: meal type (breakfast/lunch/snack), item, who/where
+- ideas: title, note, link, suggested by, votes (household ids), day, time
+- items: kind (packing or grocery), category (packing category, or "Bulk buys" for groceries), name, claimed by (list), checked
+- travel: household, mode, from, arrive date/time, depart date/time, note
+- expenses: item, amount, paid by, date, shares map, is house, installments, due dates
+- payments: from, to, amount, date, note, is house
+
+Changes from one person should show up for others within a few seconds (realtime or short polling).
+
+## Security and privacy
+- Treat everything people type as text, never HTML.
+- Links (playlist, ideas) only if they start with `https://`.
+- The door code and wifi password are visible to anyone with the trip link. Say so next to those fields. If an edit PIN is on, hide house info until the PIN is entered.
+- No analytics, ads or tracking.
+- Rate-limit trip creation.
+
+## Out of scope for version 1
+Bedroom assignments, receipts and photos, currencies other than USD, push notifications, native apps, pre-booking polls for dates or houses.
+
+## Lessons from the prototype
+- `form.elements.item` is a built-in method, not the field named "item." Read fields with `querySelector('[name=item]')`.
+- Don't re-render a screen while someone is typing in a form. Defer updates from other people until they finish.
+- Keep the selected sub-tab in its own variable instead of resetting it during render, or the screen jumps back to the first tab.
