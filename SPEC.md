@@ -22,7 +22,9 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - "Start a new trip from this one": copies households, packing categories and items (unclaimed), with no money.
 - Export a trip to CSV or JSON for backup.
 
-## Screens (top tabs, in order)
+## Screens (tabs, in order)
+Home, Days, one list tab, Money, with Trip setup behind a button at the top. On phones the tabs sit in a bar at the bottom of the screen.
+The list tab follows the trip: it's **Packing** before the trip and **Groceries** from the first day on, because that's when each one matters. Both screens have a Packing · Groceries switch at the top (the one that matters now comes first), so the other list is always one tap away. The Packing tab shows a count of items nobody's bringing.
 
 ### 1. Home (the default screen)
 Changes with the trip's dates, so the most useful things are on top at each stage. Personal parts need the household picked on this device ("Who are you?").

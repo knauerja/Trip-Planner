@@ -333,6 +333,15 @@ function ideasList(){
 }
 
 /* ---------- Packing & Groceries ---------- */
+const unclaimedPacking=()=>S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).length;
+/** A two-button switch at the top of both lists. The one that matters now comes first:
+    Packing before the trip, Groceries during it. */
+function listSwitch(current){
+  const order=tripPhase()==='before'?['packing','groceries']:['groceries','packing'];
+  const label={packing:'Packing',groceries:'Groceries'};
+  const n={packing:unclaimedPacking(),groceries:S.items.filter(x=>x.kind==='grocery'&&!x.got).length};
+  return `<div class="seg listswitch" role="group" aria-label="Lists">${order.map(k=>`<button data-act="golist" data-v="${k}" class="${k===current?'on':''}" aria-pressed="${k===current}">${label[k]}${n[k]?` <span class="cnt${k==='packing'?'':' n'}">${n[k]}</span>`:''}</button>`).join('')}</div>`;
+}
 function grouped(list){const order=[],m={};for(const x of list){const g=(x.group||'').trim()||'Other';if(!m[g]){m[g]=[];order.push(g)}m[g].push(x)}return order.map(g=>[g,m[g]])}
 const byCreated=(a,b)=>(a.createdAt||0)-(b.createdAt||0);
 const DEF_CATS=['Fun & games','Kitchen items','House items'];
@@ -341,7 +350,7 @@ function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings
 let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}
 let addingCat=false,pendingEditArr=null;
 function vPacking(){
-  let h=banner();const list=S.items.filter(x=>x.kind!=='grocery').sort(byCreated),cats=packCats();
+  let h=banner()+listSwitch('packing');const list=S.items.filter(x=>x.kind!=='grocery').sort(byCreated),cats=packCats();
   const tab=cats.includes(packTab)?packTab:cats[0];
   const inCat=g=>list.filter(x=>((x.group||'').trim()||'Other')===g),openIn=g=>inCat(g).filter(x=>!whoArr(x).length).length;
   const open=list.filter(x=>!whoArr(x).length).length;
@@ -358,7 +367,7 @@ function vPacking(){
   return h;
 }
 function vGroceries(){
-  let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
+  let h=banner()+listSwitch('groceries');const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
   h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
   for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)])
     h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`;
@@ -544,9 +553,12 @@ function render(){
   const s=S.settings||{},name=s.name||'Trip Planner';$('#tripName').textContent=name;document.title=name;
   const when=fmtRange(s.start,s.end);
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
-  const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
+  // Before the trip the bar shows Packing; from the first day on it shows Groceries (see CSS: body[data-phase]).
+  const phase=tripPhase(),listTab=phase==='before'?'packing':'groceries';document.body.dataset.phase=phase;
+  const tab=['balances','house','expenses','payments'].includes(view)?'money':['packing','groceries'].includes(view)?listTab:view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
   {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days]').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
+  {const n=unclaimedPacking();$('#tabs a[data-v=packing]').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
   const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMine)();
   scrollToToday();
@@ -757,6 +769,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='quickexp'){nextDraft=blankDraft();location.hash='#expenses'}
   else if(a==='jumphouse'){ev.preventDefault();document.getElementById('houseinfo')?.scrollIntoView({behavior:'smooth'})}
   else if(a==='reloadapp'){reloadForUpdate()}
+  else if(a==='golist'){location.hash='#'+b.dataset.v}
   else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
 });

@@ -13,8 +13,8 @@ A free, open source planner for a group vacation in a shared rental house: meals
 | --- | --- |
 | Home | Changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
 | Days | One card per day: who's arriving, what's planned, and who's making dinner. Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
-| Packing | Who's bringing what, by category |
-| Groceries | One running list of what to buy, checked off at the store |
+| Packing | Who's bringing what, by category. In the tab bar before the trip |
+| Groceries | One running list of what to buy, checked off at the store. Takes Packing's place in the tab bar once the trip starts; a switch at the top of each list jumps to the other |
 | Money | Expenses, payments, who owes who, and the house payment plan |
 | Trip setup | Dates, music, house info, households, edit PIN, copy a trip, backups |
 
