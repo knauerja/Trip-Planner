@@ -110,7 +110,9 @@ textarea{min-height:64px;resize:vertical}
 .idea .t{font-weight:700}.idea .m,.iitem .m{font-size:13px;color:var(--soft)}
 .idea .acts,.idea .sched{grid-column:1/-1}
 .idea .acts{display:flex;gap:8px;align-items:center}
-.vote{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:40px;font:600 14px var(--fb);cursor:pointer;white-space:nowrap}
+.vote{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--soft);border-radius:999px;padding:6px 12px;min-height:40px;min-width:56px;justify-content:center;font:600 14px var(--fb);cursor:pointer;white-space:nowrap}
+.vote b{color:var(--ink)}
+.vote.on{color:var(--act)}
 .vote.on{background:var(--yel);border-color:transparent}
 .sched{display:grid;grid-template-columns:minmax(0,1fr) 130px auto auto;gap:8px;margin:6px 0 0}
 @media(max-width:520px){.sched{grid-template-columns:minmax(0,1fr) 120px}.sched .b{grid-row:2}}

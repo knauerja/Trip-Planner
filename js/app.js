@@ -261,11 +261,12 @@ function homeScreenTip(){
 
 /* ---------- Days: one card per day ----------
    Each day shows who's arriving or leaving, the plans, and dinner, in the order the day happens.
-   Sub-tabs: Days, Ideas (things to do, with +1s) and Travel (everyone's travel details). */
+   Sub-tabs: Days, Ideas (things to do, with up-votes) and Travel (everyone's travel details). */
 let daysTab='days',addPlanDay=null,schedIdea=null,wantToday=false;
 /** During the trip, open Days at today's card. Tried again when the trip finishes loading. */
 function scrollToToday(){if(!wantToday||view!=='days')return;const el=document.getElementById('day-'+today());if(el){el.scrollIntoView();wantToday=false}}
 const voteArr=x=>Array.isArray(x.votes)?x.votes:[];
+const UP_ARROW='<svg class="uparrow" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5 13.5 8.5H10V13.5H6V8.5H2.5Z" fill="currentColor"/></svg>';
 const linkOf=u=>{u=String(u||'');return u.startsWith('https://')?`<a href="${esc(u)}" target="_blank" rel="noopener">Open link</a>`:''};
 const makerOpts=sel=>`<option value="">Not decided</option><option value="all" ${sel==='all'?'selected':''}>Everyone</option><option value="takeout" ${sel==='takeout'?'selected':''}>Takeout</option>`+optsHouseholds(sel);
 
@@ -317,15 +318,16 @@ function dinnerBlock(ds){
 }
 
 function ideasList(){
-  let h=band('Ideas','yel','Suggest things to do. Give a +1 to the ones you\'re into, then add the winners to a day.');
-  if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on Home so your name shows on it.</span>'}</div></form>`;
+  let h=band('Ideas','yel','Things to do. Vote up the ones you\'re into, then add the winners to a day.');
   const list=S.ideas.filter(x=>!x.day).sort((a,b)=>voteArr(b).length-voteArr(a).length||(a.createdAt||0)-(b.createdAt||0));
-  if(!list.length)h+='<p class="empty">No ideas yet. Be the first.</p>';
+  if(!list.length)h+=`<p class="empty">No ideas yet.${readOnly?'':' Suggest one below.'}</p>`;
   const days=tripDays();
   for(const x of list){const v=voteArr(x),mine=me&&v.includes(me);
     h+=`<div class="idea"><div class="it"><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}<div class="m">${x.by?'Suggested by '+esc(nameOf(x.by)):''}${x.link&&String(x.link).startsWith('https://')?(x.by?' · ':'')+linkOf(x.link):''}</div></div>
-    <button class="vote${mine?' on':''}" data-act="vote" data-id="${esc(x.id)}" ${readOnly?'disabled':''} aria-pressed="${!!mine}" aria-label="+1 ${esc(x.title)}">+1 <b>${v.length}</b></button>
+    <button class="vote${mine?' on':''}" data-act="vote" data-id="${esc(x.id)}" ${readOnly?'disabled':''} aria-pressed="${!!mine}" aria-label="Vote for ${esc(x.title)}, ${v.length} ${plural(v.length,'vote')}">${UP_ARROW}<b>${v.length}</b></button>
     ${readOnly?'':schedIdea===x.id?`<form class="sched" data-id="${esc(x.id)}"><select id="sDay" aria-label="Which day">${days.map(d=>`<option value="${d}">${fmtDay(d)}</option>`).join('')}</select><input id="sTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add to day</button><button type="button" class="b ghost small" data-act="cancelsched">Cancel</button></form>`:`<div class="acts">${days.length?`<button class="b ghost small" data-act="sched" data-id="${esc(x.id)}">Add to a day</button>`:''}<button class="x" data-act="del" data-col="ideas" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.title)}">×</button></div>`}</div>`}
+  // The suggestion form goes below the list, so the ideas themselves come first.
+  if(!readOnly)h+=`<form class="box" id="ideaf" style="margin-top:18px"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on Home so your name shows on it.</span>'}</div></form>`;
   return h;
 }
 
@@ -513,7 +515,7 @@ function renderQ(){
   if(s==='items'){const items=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length);const groups=grouped(items);
     b=`<h2>What can you bring?</h2><p class="lead">${items.length?'Nobody has claimed these yet. Tap anything you can cover.':'Everything is already claimed. You can add more later under Packing.'}</p>${groups.map(([g,its])=>`<div class="gh">${esc(g)}</div><div class="pick">${its.map(x=>`<button data-act="qclaim" data-id="${esc(x.id)}" class="${Q.claims.includes(x.id)?'on':''}">${esc(x.item)}</button>`).join('')}</div>`).join('')}`}
   if(s==='pay')b=`<h2>How do you like to get paid?</h2><p class="lead">When someone owes you, they'll get a button that opens the app with the amount filled in. Add any you use.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="qp_${k}" value="${esc(Q.pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div>`;
-  if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can +1 them. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}">`).join('')}</div>`;
+  if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can vote them up. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}">`).join('')}</div>`;
   const last=Q.step===QSTEPS.length-1;
   w.innerHTML=`<div class="qback" role="dialog" aria-modal="true" aria-label="Trip questionnaire"><div class="q"><div class="prog">${QSTEPS.map((_,i)=>`<i class="${i<=Q.step?'on':''}"></i>`).join('')}</div>${b}<div class="foot"><button class="skip" data-act="qskip">${s==='who'?'Skip for now':'Finish later'}</button><div class="bar" style="margin:0">${Q.step>0?'<button class="b ghost" data-act="qback">Back</button>':''}<button class="b" data-act="${last?'qdone':'qnext'}" ${s==='who'&&!Q.me?'disabled':''}>${last?'Done':'Next'}</button></div></div></div></div>`;
   w.querySelector('.q').scrollTop=0;
@@ -591,7 +593,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
   else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:'House',house:true,createdAt:Date.now()})}
   else if(a==='dtab'){daysTab=b.dataset.t;render()}
-  else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on Home) so your +1 counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
+  else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on Home) so your vote counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
   else if(a==='sched'){schedIdea=b.dataset.id;render()}
   else if(a==='cancelsched'){schedIdea=null;render()}
   else if(a==='unsched'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('ideas',x.id,{...strip(x),day:'',time:''})}
@@ -817,7 +819,7 @@ function tripCsv(){
   for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))
     rows.push(['Dinner',d.id,d.dinner||'',d.chef?nameOf(d.chef):'','',d.drink?'Drink: '+d.drink:'']);
   for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
-  for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'+1s: '+voteArr(x).length:''])]);
+  for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'Votes: '+voteArr(x).length:''])]);
   for(const x of [...S.items].sort(byCreated))
     rows.push([x.kind==='grocery'?'Grocery':'Packing','',x.item||'',whoArr(x).map(nameOf).join(', '),'',join([x.kind!=='grocery'?x.group:'',x.got?'Done':''])]);
   for(const a of S.travel)

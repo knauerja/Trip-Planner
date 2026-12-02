@@ -39,7 +39,7 @@ One card per day, from check-in to checkout, in the order the day happens. (Dinn
 - **Each day:** who's getting in or heading home that day ("Getting in around 4:00 PM: Zac & Kara"), the timed plans (each can be taken off the day, back to Ideas), "+ Add a plan," and dinner.
 - **Dinner** (every night but the last): makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers" and have a "We'll make it" button. "Edit" changes all three. The last day shows checkout and the checkout time instead.
 - Header line with total headcount and a food-needs note. The Days tab shows a count of nights that need makers.
-- **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others give a +1 (one per household). Sorted by votes. "Add to a day" picks a day and optional time.
+- **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others vote it up with an up-arrow button (one vote per household; tap again to take it back). Sorted by votes, with the suggestion form below the list. "Add to a day" picks a day and optional time.
 - **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
 
 ### 3. Packing
