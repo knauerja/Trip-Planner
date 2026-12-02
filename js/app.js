@@ -799,7 +799,7 @@ function musicSection(phase){
   const pref=preferredApp(),apps=[...MUSIC_APPS].sort((a,b)=>(b[0]===pref)-(a[0]===pref));
   let inner=ready.map(p=>`<div class="row" style="padding:8px 0"><div class="t">${esc(p.name)}</div><div class="a" style="flex-wrap:wrap;justify-content:flex-end">${apps.filter(([k])=>safeLink(p[k])).map(([k,l])=>`<a class="paybtn${k===pref?' pref':''}" href="${esc(safeLink(p[k]))}" target="_blank" rel="noopener" data-act="musicapp" data-app="${k}">${l}</a>`).join('')}</div></div>`).join('');
   if(!ready.length&&m.playlists.length&&phase!=='after')inner+=`<div class="m">Playlists: ${m.playlists.map(p=>esc(p.name)).join(', ')}. They'll show up here once they're shared.</div>`;
-  if(m.request&&phase!=='after')inner+=`<div class="bar" style="margin:${inner?'10px':'0'} 0 0"><a class="b${ready.length?' ghost':''} small" href="${esc(m.request)}" target="_blank" rel="noopener">Add songs</a><span class="hint">Suggest songs for the playlists</span></div>`;
+  if(m.request&&phase!=='after')inner+=`<div class="bar" style="margin:${inner?'10px':'0'} 0 0"><a class="b${ready.length?' ghost':''} small" href="${esc(m.request)}" target="_blank" rel="noopener">Suggest songs for the playlists</a></div>`;
   return inner?sec('Music')+card(inner):'';
 }
 

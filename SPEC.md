@@ -63,7 +63,7 @@ Trip name, house name, address, dates, music (below), house info, households (ad
 ### Music
 The organizer collects song suggestions (for example with a Google Form), builds the playlists, and shares them shortly before the trip. Many groups use more than one music app.
 - **Trip setup → Music:** a song request link, and any number of playlists ("Travel," "Beach," "Chilling at the house," "Party"), each with a Spotify link and an Apple Music link. Links are optional until the playlist is ready to share.
-- **Home → Music:** each playlist that has at least one link, with a button per app. The app a device tapped last is listed first. Playlists without links yet are named with "They'll show up here once they're shared." Before and during the trip, an "Add songs" button opens the song request link.
+- **Home → Music:** each playlist that has at least one link, with a button per app. The app a device tapped last is listed first. Playlists without links yet are named with "They'll show up here once they're shared." Before and during the trip, a "Suggest songs for the playlists" button opens the song request link.
 - (Earlier versions had one playlist link as a button at the top of every screen. A trip that still has only that link shows it as the song request link.)
 
 ## Welcome questionnaire
