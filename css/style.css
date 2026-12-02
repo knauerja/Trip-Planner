@@ -210,3 +210,5 @@ body.home #tabs,body.home .setup{display:none}
 .paybtn.pref{border-color:var(--act);color:var(--act)}
 .plrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px}
 .plrow .plSpotify,.plrow .plApple{grid-column:1/-1}
+/* No divider above the first plan in a card. */
+.mcard .iitem:first-child{border-top:0}
