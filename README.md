@@ -3,7 +3,7 @@
 A free, open source planner for a group vacation in a shared rental house: meals, plans, packing, groceries, travel and money, all from one link. No accounts, no app to install.
 
 - **One link, no sign-in.** Start a trip and send the link to your group. Anyone with the link can see and edit it.
-- **Phone first.** Made for opening from a group text.
+- **Phone first.** Made for opening from a group text, with a link preview and an icon for your home screen.
 - **Households, not individuals.** Couples and families split costs as one unit, with a headcount for the cooks.
 - **Money that adds up.** Split expenses evenly or by shares, see who owes who, pay with one tap (Venmo, Cash App, PayPal), and track the house rental in installments.
 
@@ -82,6 +82,8 @@ It's plain HTML, CSS and JavaScript with no build step and no dependencies.
 | `js/money.js` | All the money math |
 | `js/store.js` | Saving and loading (Supabase, or practice mode) |
 | `config.js` | Your Supabase address and public key |
+| `manifest.webmanifest`, `icons/` | The home screen icon and the picture shown when a link is pasted into a text |
+| `tools/make-images.html` | Draws those images; open it on the local server to change them |
 | `supabase/setup.sql` | The database: tables, locks and the functions the page can call |
 | `tests/` | Automated tests |
 | `SPEC.md` | What the app should do |

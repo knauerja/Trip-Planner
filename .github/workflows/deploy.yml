@@ -2,7 +2,8 @@
 #
 # 1. Runs the tests. If any fail, nothing is published and the live site stays as it was.
 # 2. Replaces __VERSION__ in the page's file links with this release's number, so
-#    phones always load a matching set of files instead of a mix of old and new.
+#    phones always load a matching set of files instead of a mix of old and new,
+#    and __SITE_URL__ with the site's address (for link previews).
 # 3. Publishes to GitHub Pages.
 #
 # For this to work, GitHub Pages must be set to deploy from "GitHub Actions"
@@ -39,14 +40,18 @@ jobs:
       - name: Run the tests (a failure stops the release)
         run: node tests/run.mjs
 
-      - name: Stamp file links with this release number
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Stamp file links with this release number and the site address
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           v="${GITHUB_SHA::8}"
           sed -i "s/__VERSION__/$v/g" index.html js/app.js js/store.js
-          if grep -q "__VERSION__" index.html js/app.js js/store.js; then echo "Stamping missed something"; exit 1; fi
-          echo "Release $v"
-
-      - uses: actions/configure-pages@v5
+          sed -i "s#__SITE_URL__#${SITE_URL%/}#g" index.html
+          if grep -q "__VERSION__\|__SITE_URL__" index.html js/app.js js/store.js; then echo "Stamping missed something"; exit 1; fi
+          echo "Release $v at ${SITE_URL%/}"
 
       - uses: actions/upload-pages-artifact@v3
         with:

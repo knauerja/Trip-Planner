@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make Trip Planner images</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; background: #fff; color: #1d2230; }
+  canvas { border: 1px solid #ddd; max-width: 100%; height: auto; display: block; margin: 8px 0 4px; }
+  a { color: #0e6e6e; font-weight: 600; }
+  section { margin-bottom: 28px; }
+</style>
+</head>
+<body>
+<h1>Trip Planner images</h1>
+<p>This page draws the app icon and the link-preview picture. To change them, edit the drawing code below, open this page through the local server (http://localhost:8000/tools/make-images.html), and click each download link. Save the files into the <code>icons</code> folder with the names shown.</p>
+<div id="out"></div>
+<script>
+const COLORS = { teal: '#0e6e6e', sun: '#ffd27a', ink: '#1d2230', soft: '#646b7a', bg: '#f7f8fa',
+  lav: '#d9d2e9', yel: '#fff2cc', blu: '#cfe2f3', pnk: '#ead1dc', pch: '#fce5cd', mon: '#d0e8e1' };
+const FONT = 'ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif';
+
+/** The icon: a sun over two waves on teal. Everything important sits in the middle
+    80%, so phones that crop icons into circles or rounded squares don't cut it off. */
+function drawIcon(ctx, x, y, s) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = COLORS.teal;
+  ctx.fillRect(0, 0, s, s);
+  ctx.fillStyle = COLORS.sun;
+  ctx.beginPath(); ctx.arc(s * 0.5, s * 0.42, s * 0.16, 0, Math.PI * 2); ctx.fill();
+  const wave = (yy, alpha) => {
+    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+    ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60, px = s * (0.24 + 0.52 * t), py = yy * s + Math.sin(t * Math.PI * 3) * s * 0.025;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+  };
+  wave(0.64, 1);
+  wave(0.74, 0.65);
+  ctx.restore();
+}
+
+function icon(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  drawIcon(c.getContext('2d'), 0, 0, size);
+  return c;
+}
+
+/** The picture shown when someone pastes a trip link into a group text. */
+function preview() {
+  const c = document.createElement('canvas');
+  c.width = 1200; c.height = 630;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, 1200, 630);
+  // The app's section colors, as a row of tabs.
+  const tabs = [['My stuff', '#d9ead3'], ['Meals', COLORS.lav], ['Plans', COLORS.yel], ['Packing', COLORS.blu],
+                ['Groceries', COLORS.pnk], ['Travel', COLORS.pch], ['Money', COLORS.mon]];
+  ctx.font = `700 26px ${FONT}`;
+  let x = 80;
+  for (const [label, color] of tabs) {
+    const w = ctx.measureText(label).width + 40;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.roundRect(x, 470, w, 52, 26); ctx.fill();
+    ctx.fillStyle = COLORS.ink; ctx.fillText(label, x + 20, 505);
+    x += w + 12;
+  }
+  ctx.fillStyle = COLORS.ink;
+  ctx.font = `900 104px ${FONT}`;
+  ctx.fillText('Trip Planner', 80, 210);
+  ctx.fillStyle = COLORS.soft;
+  ctx.font = `500 40px ${FONT}`;
+  ctx.fillText('Meals, packing, plans and money', 80, 290);
+  ctx.fillText('for your group trip, all in one place.', 80, 345);
+  // The icon, with rounded corners, on the right.
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(860, 90, 260, 260, 58); ctx.clip();
+  drawIcon(ctx, 860, 90, 260);
+  ctx.restore();
+  return c;
+}
+
+const files = [['icon-180.png', icon(180)], ['icon-192.png', icon(192)], ['icon-512.png', icon(512)], ['preview.png', preview()]];
+const out = document.getElementById('out');
+window.images = {};
+for (const [name, canvas] of files) {
+  const url = canvas.toDataURL('image/png');
+  window.images[name] = url;
+  const sec = document.createElement('section');
+  sec.innerHTML = `<b>${name}</b> (${canvas.width} × ${canvas.height})`;
+  sec.append(canvas);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.textContent = 'Download ' + name;
+  sec.append(a);
+  out.append(sec);
+}
+</script>
+</body>
+</html>

@@ -116,7 +116,16 @@ function vMine(){
     h+=`<div class="mcard"><dl class="kv"><dt>People</dt><dd>${p.adults!=null||p.kids!=null?`${Number(p.adults)||0} adult${Number(p.adults)===1?'':'s'}${Number(p.kids)?`, ${Number(p.kids)} kid${Number(p.kids)===1?'':'s'}${p.ages?` (${esc(p.ages)})`:''}`:''}`:'<span class="blank">Not set</span>'}</dd><dt>Food needs</dt><dd>${p.needs?esc(p.needs):'<span class="blank">None listed</span>'}</dd><dt>Get paid by</dt><dd>${ways.length?ways.join('<br>'):'<span class="blank">Not set, so others can\'t pay you in one tap</span>'}</dd></dl>${readOnly?'':'<div class="bar" style="margin:10px 0 0"><button class="b ghost small" data-act="editcrew">Edit</button></div>'}</div>`}
   // House info
   h+=`<div class="sec"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
-  return h;
+  return h+homeScreenTip();
+}
+/** On phones, a one-time tip about adding the trip to the home screen. */
+function homeScreenTip(){
+  let hidden=false;try{hidden=localStorage.getItem('tp:hidetip')==='1'}catch(e){}
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(hidden||standalone||!matchMedia('(pointer: coarse)').matches)return'';
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const how=ios?'In Safari, tap the Share button, then "Add to Home Screen."':'In Chrome, tap the ⋮ menu, then "Add to Home screen."';
+  return `<div class="note" style="margin-top:22px"><b>Tip:</b> put this trip on your home screen so it opens like an app. ${how}${ios?' The first time you open it from there, pick your household again.':''}<div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="hidetip">Got it</button></div></div>`;
 }
 
 /* ---------- Meals ---------- */
@@ -585,6 +594,7 @@ function renderHome(){
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='nthh'){$('#ntList').insertAdjacentHTML('beforeend',hhInput());$('#ntList').lastElementChild.focus()}
+  else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
 });
 document.addEventListener('submit',async ev=>{

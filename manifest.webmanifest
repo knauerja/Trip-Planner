@@ -1,0 +1,13 @@
+{
+  "name": "Trip Planner",
+  "short_name": "Trip",
+  "description": "Plan a group vacation from one shared link: meals, packing, plans and money.",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0e6e6e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
