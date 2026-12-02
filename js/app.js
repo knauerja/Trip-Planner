@@ -67,55 +67,185 @@ function banner(){
 const meBar=()=>readOnly?'':`<div class="me"><label for="meSel" style="display:inline">I'm with</label><select id="meSel"><option value="">Pick your household</option>${optsHouseholds(me)}</select></div>`;
 
 
-/* ---------- My stuff ---------- */
+/* ---------- Home (crew form and house info, used below) ---------- */
 let editCrew=false;
 function crewForm(p){const pay=p.pay||{};return`<form class="box" id="crewf"><h3>Your crew</h3><div class="two"><label>Adults<input id="cAd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.adults??2)}"></label><label>Kids<input id="cKd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.kids??0)}"></label></div><label>Kids' ages <span class="hint">optional, helps with tickets, cribs and car seats</span><input id="cAges" value="${esc(p.ages||'')}"></label><label>Food needs <span class="hint">allergies or things you don't eat, so the cooks know</span><input id="cNeeds" value="${esc(p.needs||'')}"></label><h3 style="margin-top:6px">How you like to get paid</h3><p class="hint" style="margin:-6px 0 0">Fill in any you use. Venmo, Cash App and PayPal get a button with the amount filled in.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="pay_${k}" value="${esc(pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelcrew">Cancel</button></div></form>`}
 function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">House info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
   const add=(k,v,copy)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
   add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code,true);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes);
   return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No house info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
+/* ---------- Home: changes with the calendar ----------
+   Before the trip: "Getting ready"  (countdown, your to-dos, what the group still needs)
+   During the trip: "Today"          (door code and wifi, tonight's dinner, today's plans, groceries)
+   After the trip:  "Settle up"      (who owes what)
+   Each part is its own small function, so it's easy to move things around. */
+
+/** 'before', 'during' or 'after' the trip, from its dates. */
+function tripPhase(){
+  const s=S.settings||{},t=today();
+  if(!s.start||t<s.start)return 'before';
+  if(s.end&&t>s.end)return 'after';
+  return 'during';
+}
+const daysBetween=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const dinnerOf=d=>S.dinners.find(x=>x.id===d)||{};
+const openNights=()=>tripDays().slice(0,-1).filter(d=>!dinnerOf(d).chef);
+const plural=(n,one,many)=>n===1?one:(many||one+'s');
+const card=(inner,extra='')=>`<div class="mcard"${extra}>${inner}</div>`;
+const sec=(title,link,label)=>`<div class="sec"><h2>${title}</h2>${link?`<a href="${link}">${label}</a>`:''}</div>`;
+
+function homeHeader(phase){
+  const s=S.settings||{},t=today(),who=me?esc(nameOf(me)):'',notYou=me?' <a href="#mine" data-act="switchme">Not you?</a>':'';
+  if(phase==='before'){
+    const n=s.start?daysBetween(t,s.start):null;
+    const title=n==null?'Getting ready':n===1?'Tomorrow!':`${n} days to go`;
+    return band(title,'grn',`${who?who+': h':'H'}ere's what's left before the trip.${notYou}`);
+  }
+  if(phase==='during'){
+    const n=daysBetween(s.start,t)+1,total=tripDays().length;
+    return band(`Today, ${WD[pd(t).getDay()]}`,'grn',`Day ${n} of ${total}${who?' · '+who:''}.${notYou}`);
+  }
+  return band('Settle up','grn',`Thanks for a great trip${who?', '+who:''}. Here's where the money stands.${notYou}`);
+}
+
+function householdPicker(){
+  return card(`<div class="t" style="margin-bottom:8px">Which household are you?</div><div style="display:flex;flex-wrap:wrap;gap:8px">${households().map(c=>`<button class="b ghost small" data-act="pickme" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div><div class="hint" style="margin-top:6px">Remembered on this device, so your to-dos and money show here.</div>`);
+}
+
+/** Money cards for this household: house installment, trip expenses, and money coming to them.
+    showEven: also say "You're all square" when there's nothing. */
+function moneyCards(showEven){
+  let h='',any=false;const trip=S.settings?.name||'Trip',H=houseCalc();
+  if(H&&H.host!==me){
+    const r=H.rows.find(x=>x.c.id===me);
+    if(r){const k=r.inst.findIndex(x=>x.owed>0.005);
+      if(k>=0){any=true;const d=H.dates[k],late=d&&d<today();
+        h+=card(`<div class="m">House · ${esc(H.names[k])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:''}</div><div class="big ${late?'neg':''}">${money(r.inst[k].owed)} to ${esc(nameOf(H.host))}</div>${payLinks(H.host,r.inst[k].owed,trip+' house')}${readOnly?'':`<button class="b ghost small" data-act="hpay" data-c="${esc(me)}" data-a="${r.inst[k].owed}" style="margin-top:8px">Mark as paid</button>`}`);
+      }else if(showEven)h+=card('<div class="m">House</div><div class="t pos">Paid in full</div>');}
+  }
+  if(H&&H.host===me){const left=H.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);
+    if(left>0.005||showEven){any=true;h+=card(`<div class="m">House · you booked it</div><div class="big">${left>0.005?money(left)+' still coming back to you':'Everyone has paid you back'}</div><a href="#house">See who's paid</a>`)}}
+  const k=calcEx(),list=method==='purchase'?k.pairs:k.fewest;
+  for(const x of list.filter(x=>x.from===me)){any=true;
+    h+=card(`<div class="m">Trip expenses</div><div class="big neg">${money(x.amt)} to ${esc(nameOf(x.to))}</div>${payLinks(x.to,x.amt,trip+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(me)}" data-t="${esc(x.to)}" data-a="${x.amt}" style="margin-top:8px">Mark as paid</button>`}`)}
+  const owedMe=list.filter(x=>x.to===me);
+  if(owedMe.length){any=true;h+=card(`<div class="m">Coming to you</div>${owedMe.map(x=>`<div class="t">${esc(nameOf(x.from))} owes you <span class="pos">${money(x.amt)}</span></div>`).join('')}`)}
+  if(!any&&showEven)h+=card('<div class="t pos">You\'re all square.</div>');
+  return h;
+}
+
+/** Before the trip: things only this household can do. */
+function yourTodos(){
+  if(readOnly)return '';
+  const p=profOf(me),a=S.travel.find(x=>x.id===me)||{},pay=p.pay||{};
+  const todo=(text,button)=>card(`<div class="t">${text}</div><div class="bar" style="margin:8px 0 0">${button}</div>`);
+  let h=moneyCards(false);
+  if(p.adults==null&&p.kids==null)h+=todo('Say who\'s coming, and any food needs, so the cooks can plan.','<button class="b small" data-act="editcrew">Fill it in</button>');
+  if(!a.arriveDate)h+=todo('Add when you\'re getting in, so everyone knows when to expect you.',`<button class="b small" data-act="gotravel">Add travel</button>`);
+  if(!PAY.some(([k])=>String(pay[k]||'').trim()))h+=todo('Add how you like to get paid, so people can pay you back in one tap.','<button class="b small" data-act="editcrew">Add it</button>');
+  return h?sec('Your to-dos')+h:sec('Your to-dos')+card('<div class="t pos">You\'re all set for now.</div>');
+}
+
+/** Before the trip: things anyone in the group can pick up. */
+function groupNeeds(){
+  let h='';
+  const nights=openNights();
+  if(nights.length)h+=card(`<div class="m" style="margin-bottom:4px">${nights.length} ${plural(nights.length,'dinner')} still ${plural(nights.length,'needs','need')} makers</div>${nights.map(d=>`<div class="row" style="padding:6px 0"><div class="t">${fmtDay(d)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="makeit" data-d="${esc(d)}">We'll make it</button>`}</div></div>`).join('')}`);
+  const open=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).sort(byCreated);
+  if(open.length)h+=card(`<div class="m" style="margin-bottom:4px">${open.length} packing ${plural(open.length,'item')} nobody's bringing yet</div>${open.slice(0,5).map(x=>`<div class="row" style="padding:6px 0"><div class="t">${esc(x.item)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}</div></div>`).join('')}${open.length>5?`<a href="#packing">See all ${open.length}</a>`:''}`);
+  const noTravel=households().filter(c=>c.id!==me&&!(S.travel.find(x=>x.id===c.id)||{}).arriveDate);
+  if(noTravel.length)h+=card(`<div class="m">Still need to add travel</div><div class="t">${noTravel.map(c=>esc(c.name)).join(', ')}</div>`);
+  return h?sec('The group still needs','#packing','Packing list')+h:'';
+}
+
+/** Before the trip: a short summary of what this household signed up for. */
+function yourPlans(){
+  const hc=headcount(),needs=needsList(),a=S.travel.find(x=>x.id===me)||{},drive=(a.mode||'drive')==='drive';
+  const nights=tripDays().filter(d=>dinnerOf(d).chef===me);
+  const bringing=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated);
+  const everyone=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes('all')).map(x=>x.item);
+  let h=sec('What you signed up for');
+  for(const d of nights){const r=dinnerOf(d);
+    h+=card(`<div class="m">Dinner · ${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Menu not set yet'}</div>${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}`)}
+  if(!nights.length)h+=card(`<div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#meals">See the nights</a>':''}</div>`);
+  h+=card(bringing.length?`<div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${bringing.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div>${everyone.length?`<div class="hint" style="margin-top:6px">Everyone brings their own: ${everyone.map(esc).join(', ')}.</div>`:''}`:'<div class="m">You haven\'t signed up to bring anything yet. <a href="#packing">Packing list</a></div>');
+  if(a.arriveDate)h+=card(`<div class="m">Getting there</div><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${drive?'Getting in':'Landing'} ${fmtDay(a.arriveDate)}${a.arriveTime?', '+fmtTime(a.arriveTime):''}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div>`);
+  return h;
+}
+
+/** During the trip: door code and wifi, first thing. */
+function houseQuick(){
+  if(readOnly&&pinState!=='none')return '';
+  const hi=S.settings?.houseInfo||{},rows=[];
+  const add=(k,v)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button></dd>`)};
+  add('Door code',hi.code);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw);
+  return rows.length?card(`<dl class="kv">${rows.join('')}</dl><a href="#houseinfo" data-act="jumphouse" style="display:inline-block;margin-top:6px">All house info</a>`):'';
+}
+
+/** During the trip: tonight's dinner (and tomorrow's, as a heads-up). */
+function tonight(){
+  const t=today(),days=tripDays(),last=days[days.length-1],hc=headcount(),needs=needsList();
+  if(t===last){const out=S.settings?.houseInfo?.checkout;return sec('Today')+card(`<div class="t">Checkout day${out?': '+esc(out):''}</div><div class="m">Safe travels home.</div>`)}
+  const r=dinnerOf(t),mine=me&&r.chef===me;
+  let h=sec('Tonight','#meals','All dinners');
+  h+=card(`<div class="m">${mine?'You\'re cooking tonight':'Dinner'}</div><div class="big">${r.dinner?esc(r.dinner):'Not planned yet'}</div><div class="chips">${r.chef?chipOf(r.chef):'<span class="need">Needs makers</span>'}</div>${r.drink?`<div class="m">Drink: ${esc(r.drink)}</div>`:''}${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}${!r.chef&&me&&!readOnly?`<div class="bar" style="margin:8px 0 0"><button class="b small" data-act="makeit" data-d="${esc(t)}">We'll make it</button></div>`:''}`);
+  const i=days.indexOf(t),tm=days[i+1];
+  if(tm&&tm!==last){const r2=dinnerOf(tm);h+=`<p class="hint">Tomorrow: ${r2.dinner?esc(r2.dinner):'dinner not planned'}${r2.chef?' · '+esc(nameOf(r2.chef)):' · needs makers'}</p>`}
+  return h;
+}
+
+/** During the trip: today's plans, plus who's arriving or leaving. */
+function todayPlans(){
+  const t=today();
+  const plans=S.ideas.filter(x=>x.day===t).sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99')));
+  const comings=S.travel.filter(a=>a.arriveDate===t&&households().some(c=>c.id===a.id)).map(a=>`${a.mode==='fly'?'Landing':'Getting in'}${a.arriveTime?' around '+fmtTime(a.arriveTime):''}: ${esc(nameOf(a.id))}`);
+  const goings=S.travel.filter(a=>a.departDate===t&&households().some(c=>c.id===a.id)).map(a=>`${a.mode==='fly'?'Flying out':'Heading home'}${a.departTime?' around '+fmtTime(a.departTime):''}: ${esc(nameOf(a.id))}`);
+  let inner=plans.map(x=>`<div class="iitem" style="grid-template-columns:72px minmax(0,1fr)"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}</div></div>`).join('');
+  if(!plans.length)inner+='<div class="m blank">Nothing planned. <a href="#plans">See ideas</a></div>';
+  for(const line of [...comings,...goings])inner+=`<div class="m" style="margin-top:6px">${line}</div>`;
+  return sec('Today\'s plans','#plans','All plans')+card(inner);
+}
+
+/** During the trip: the grocery list and adding an expense, one tap away. */
+function shopAndSpend(){
+  const left=S.items.filter(x=>x.kind==='grocery'&&!x.got).length;
+  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div><div class="bar" style="margin:8px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
+}
+
+/** After the trip: what's left to do once everyone's square. */
+function afterLinks(){
+  return sec('Wrapping up')+card(`<div class="m">Save a copy of everything, or start next year's trip with the same households and packing list.</div><div class="bar" style="margin:8px 0 0"><a class="b ghost small" href="#setup">Back up or copy this trip</a></div>`);
+}
+
+function crewSection(){
+  const p=profOf(me);let h=sec('Your crew');
+  if(editCrew&&!readOnly)return h+crewForm(p);
+  const pay=p.pay||{},ways=PAY.filter(([k])=>String(pay[k]||'').trim()).map(([k,l])=>l+': '+esc(pay[k]));
+  return h+card(`<dl class="kv"><dt>People</dt><dd>${p.adults!=null||p.kids!=null?`${Number(p.adults)||0} ${plural(Number(p.adults)||0,'adult')}${Number(p.kids)?`, ${Number(p.kids)} ${plural(Number(p.kids),'kid')}${p.ages?` (${esc(p.ages)})`:''}`:''}`:'<span class="blank">Not set</span>'}</dd><dt>Food needs</dt><dd>${p.needs?esc(p.needs):'<span class="blank">None listed</span>'}</dd><dt>Get paid by</dt><dd>${ways.length?ways.join('<br>'):'<span class="blank">Not set, so others can\'t pay you in one tap</span>'}</dd></dl>${readOnly?'':'<div class="bar" style="margin:10px 0 0"><button class="b ghost small" data-act="editcrew">Edit</button></div>'}`);
+}
+
+function houseSection(){
+  return `<div class="sec" id="houseinfo"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
+}
+
 function vMine(){
-  let h=banner();const cs=households();
-  if(!me||!cs.some(c=>c.id===me))return h+band('My stuff','grn','Everything that\'s yours to do, in one place. First, which household are you?')+`<div class="pick" style="display:flex;flex-wrap:wrap;gap:8px">${cs.map(c=>`<button class="b ghost" data-act="pickme" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div>`;
-  const p=profOf(me),hc=headcount(),needs=needsList();
-  h+=band(esc(nameOf(me)),'grn',`Your to-dos for ${esc(S.settings?.name||'the trip')}. <a href="#mine" data-act="switchme">Not you?</a>`);
-  // Money
-  h+=`<div class="sec"><h2>Money</h2><a href="#balances">All money</a></div>`;
-  const H=houseCalc();let any=false;
-  if(H&&H.host!==me){const r=H.rows.find(x=>x.c.id===me);if(r){const k=r.inst.findIndex(x=>x.owed>0.005);if(k>=0){any=true;const d=H.dates[k],late=d&&d<today();
-    h+=`<div class="mcard"><div class="m">House · ${esc(H.names[k])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:''}</div><div class="big ${late?'neg':''}">${money(r.inst[k].owed)} to ${esc(nameOf(H.host))}</div>${payLinks(H.host,r.inst[k].owed,(S.settings?.name||'Trip')+' house')}${readOnly?'':`<button class="b ghost small" data-act="hpay" data-c="${esc(me)}" data-a="${r.inst[k].owed}" style="margin-top:8px">Mark as paid</button>`}</div>`}
-    else{h+=`<div class="mcard"><div class="m">House</div><div class="t pos">Paid in full</div></div>`}}}
-  if(H&&H.host===me){const left=H.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);h+=`<div class="mcard"><div class="m">House · you booked it</div><div class="big">${left>0.005?money(left)+' still coming back to you':'Everyone has paid you back'}</div><a href="#house">See who's paid</a></div>`;any=true}
-  const k=calcEx(),list=(method==='purchase'?k.pairs:k.fewest);
-  for(const x of list.filter(x=>x.from===me)){any=true;h+=`<div class="mcard"><div class="m">Trip expenses</div><div class="big neg">${money(x.amt)} to ${esc(nameOf(x.to))}</div>${payLinks(x.to,x.amt,(S.settings?.name||'Trip')+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(me)}" data-t="${esc(x.to)}" data-a="${x.amt}" style="margin-top:8px">Mark as paid</button>`}</div>`}
-  const owedMe=list.filter(x=>x.to===me);if(owedMe.length){any=true;h+=`<div class="mcard"><div class="m">Coming to you</div>${owedMe.map(x=>`<div class="t">${esc(nameOf(x.from))} owes you <span class="pos">${money(x.amt)}</span></div>`).join('')}</div>`}
-  if(!any)h+='<div class="mcard"><div class="t pos">You\'re all square.</div></div>';
-  // Cooking
-  h+=`<div class="sec"><h2>Cooking</h2><a href="#meals">All meals</a></div>`;
-  const myNights=tripDays().filter(d=>(S.dinners.find(x=>x.id===d)||{}).chef===me),allNights=tripDays().filter(d=>(S.dinners.find(x=>x.id===d)||{}).chef==='all');
-  const forWho=hc.ad||hc.kd?`For about ${hc.ad} adult${hc.ad===1?'':'s'}${hc.kd?` and ${hc.kd} kid${hc.kd===1?'':'s'}`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`:'';
-  if(myNights.length)for(const d of myNights){const r=S.dinners.find(x=>x.id===d)||{};h+=`<div class="mcard"><div class="m">${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Dinner, menu not set'}</div>${forWho?`<div class="m">${forWho}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}</div>`}
-  else h+=`<div class="mcard"><div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#meals">See open nights</a>':''}</div></div>`;
-  if(allNights.length)h+=`<p class="hint">Everyone pitches in on ${allNights.map(fmtDay).join(', ')}.</p>`;
-  // Bringing
-  h+=`<div class="sec"><h2>Bringing</h2><a href="#packing">Packing list</a></div>`;
-  const pk=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes(me)).sort(byCreated);
-  const allItems=S.items.filter(x=>x.kind!=='grocery'&&whoArr(x).includes('all')).map(x=>x.item);
-  const unclaimed=S.items.filter(x=>x.kind!=='grocery'&&!whoArr(x).length).length;
-  if(pk.length)h+=`<div class="mcard"><div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${pk.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div></div>`;
-  if(!pk.length)h+='<div class="mcard"><div class="m">You haven\'t claimed anything yet.</div></div>';
-  if(allItems.length)h+=`<p class="hint">Everyone brings their own: ${allItems.map(esc).join(', ')}.</p>`;
-  if(unclaimed)h+=`<p class="hint"><b class="neg">${unclaimed}</b> thing${unclaimed===1?'':'s'} still need${unclaimed===1?'s':''} someone. <a href="#packing">Take a look</a></p>`;
-  // Travel
-  const a=S.travel.find(x=>x.id===me)||{},drive=(a.mode||'drive')==='drive';
-  h+=`<div class="sec"><h2>Getting there</h2><a href="#travel">Everyone</a></div><div class="mcard"><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${a.arriveDate||a.arriveTime?(drive?'Getting in ':'Landing ')+fmtDay(a.arriveDate)+(a.arriveTime?', '+fmtTime(a.arriveTime):''):'Arrival not set'}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div></div>`;
-  // Crew
-  h+=`<div class="sec"><h2>Your crew</h2></div>`;
-  if(editCrew&&!readOnly)h+=crewForm(p);
-  else{const pay=p.pay||{},ways=PAY.filter(([k])=>String(pay[k]||'').trim()).map(([k,l])=>l+': '+esc(pay[k]));
-    h+=`<div class="mcard"><dl class="kv"><dt>People</dt><dd>${p.adults!=null||p.kids!=null?`${Number(p.adults)||0} adult${Number(p.adults)===1?'':'s'}${Number(p.kids)?`, ${Number(p.kids)} kid${Number(p.kids)===1?'':'s'}${p.ages?` (${esc(p.ages)})`:''}`:''}`:'<span class="blank">Not set</span>'}</dd><dt>Food needs</dt><dd>${p.needs?esc(p.needs):'<span class="blank">None listed</span>'}</dd><dt>Get paid by</dt><dd>${ways.length?ways.join('<br>'):'<span class="blank">Not set, so others can\'t pay you in one tap</span>'}</dd></dl>${readOnly?'':'<div class="bar" style="margin:10px 0 0"><button class="b ghost small" data-act="editcrew">Edit</button></div>'}</div>`}
-  // House info
-  h+=`<div class="sec"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
+  const phase=tripPhase(),known=me&&households().some(c=>c.id===me);
+  let h=banner()+homeHeader(known?phase:phase);
+  if(!known)h+=householdPicker();
+  if(phase==='before'){
+    if(known)h+=yourTodos();
+    h+=groupNeeds();
+    if(known)h+=yourPlans()+crewSection();
+    h+=houseSection();
+  }else if(phase==='during'){
+    h+=houseQuick()+tonight()+todayPlans()+shopAndSpend();
+    if(known){const m=moneyCards(false);if(m)h+=sec('Money','#balances','All money')+m;h+=crewSection()}
+    h+=houseSection();
+  }else{
+    if(known)h+=sec('Money','#balances','Who owes who')+moneyCards(true)+crewSection();
+    else h+=card('<div class="m">Pick your household above to see what you owe or are owed.</div>');
+    h+=afterLinks();
+  }
   return h+homeScreenTip();
 }
 const tripLink=()=>location.origin+location.pathname+'#'+trip;
@@ -132,17 +262,6 @@ function homeScreenTip(){
 /* ---------- Meals ---------- */
 function vMeals(){
   let h=banner();const days=tripDays();
-  const MT=[['dinners','Dinners','lav'],['breakfast','Breakfast','grn'],['lunch','Lunch','pch'],['snack','Snacks','ros']];
-  if(!MT.some(m=>m[0]===mealTab))mealTab='dinners';
-  const needMakers=days.slice(0,-1).filter(ds=>!(S.dinners.find(x=>x.id===ds)||{}).chef).length;
-  h+=`<div class="ptabs mt" role="tablist" aria-label="Meals">${MT.map(([k,t,c])=>{const n=k==='dinners'?needMakers:S.food.filter(f=>f.meal===k).length;return`<button role="tab" style="--c:var(--${c})" aria-selected="${k===mealTab}" class="${k===mealTab?'on':''}" data-act="mtab" data-m="${k}">${t}${n?` <span class="${k==='dinners'?'cnt':'cnt n'}">${n}</span>`:''}</button>`}).join('')}</div>`;
-  if(mealTab!=='dinners'){const[k,t,c]=MT.find(m=>m[0]===mealTab),ph='Add a '+{breakfast:'breakfast',lunch:'lunch',snack:'snack'}[k]+' item';
-    const list=S.food.filter(f=>f.meal===k).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-    h+=band(t,c,'Ideas for the week, and who\'s getting each one.');
-    if(!list.length)h+='<p class="empty">Nothing yet.</p>';
-    for(const f of list)h+=`<div class="row"><div><div class="t">${esc(f.item)}</div>${f.where?`<div class="m">${esc(f.where)}</div>`:''}</div><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="food" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.item)}">×</button>`}</div></div>`;
-    if(!readOnly)h+=`<form class="add" data-food="${k}"><input name="item" aria-label="New ${esc(t.toLowerCase())} item" placeholder="${ph}" required><input name="where" class="g" aria-label="Who's getting it or where" placeholder="Who or which store"><button class="b small" type="submit">Add</button></form>`;
-    return h}
   {const hc=headcount(),nd=needsList();let sub='Who\'s making it, what\'s for dinner, and the fun drink of the night.';
   if(hc.ad||hc.kd)sub+=` Cooking for about ${hc.ad} adults${hc.kd?` and ${hc.kd} kids`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`;
   h+=band('Dinners','lav',sub);if(nd.length)h+=`<div class="note"><b>Food needs:</b> ${nd.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`}
@@ -165,7 +284,7 @@ function vPlans(){
   h+=`<div class="ptabs pl" role="tablist" aria-label="Plans"><button role="tab" aria-selected="${tab==='itinerary'}" class="${tab==='itinerary'?'on':''}" data-act="pltab" data-t="itinerary">Itinerary</button><button role="tab" aria-selected="${tab==='ideas'}" class="${tab==='ideas'?'on':''}" data-act="pltab" data-t="ideas">Ideas${unsched.length?` <span class="cnt n">${unsched.length}</span>`:''}</button></div>`;
   if(tab==='ideas'){
     h+=band('Ideas','yel','Suggest things to do. Give a +1 to the ones you\'re into, then add the winners to a day.');
-    if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on My stuff so your name shows on it.</span>'}</div></form>`;
+    if(!readOnly)h+=`<form class="box" id="ideaf"><label>Suggest something to do<input id="iTitle" required></label><div class="two"><label>Details <span class="hint">optional</span><input id="iNote"></label><label>Link <span class="hint">optional</span><input id="iLink" inputmode="url" placeholder="https://"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add idea</button>${me?'':'<span class="hint">Pick your household on Home so your name shows on it.</span>'}</div></form>`;
     const list=[...unsched].sort((a,b)=>voteArr(b).length-voteArr(a).length||(a.createdAt||0)-(b.createdAt||0));
     if(!list.length)h+='<p class="empty">No ideas yet. Be the first.</p>';
     const days=tripDays();
@@ -194,7 +313,7 @@ const DEF_CATS=['Fun & games','Kitchen items','House items'];
 function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings.packGroups.length?S.settings.packGroups:DEF_CATS;const out=[...base];
   S.items.forEach(x=>{if(x.kind!=='grocery'){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
 let packTab='';try{packTab=localStorage.getItem('packTab')||''}catch(e){}
-let addingCat=false,mealTab='dinners';try{mealTab=localStorage.getItem('mealTab')||'dinners'}catch(e){}
+let addingCat=false,pendingEditArr=null;
 function vPacking(){
   let h=banner();const list=S.items.filter(x=>x.kind!=='grocery').sort(byCreated),cats=packCats();
   const tab=cats.includes(packTab)?packTab:cats[0];
@@ -214,7 +333,7 @@ function vPacking(){
 }
 function vGroceries(){
   let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got).length;
-  h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'One shared list for the store.');
+  h+=band('Grocery list','pnk',list.length?`${left} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
   for(const x of [...list.filter(x=>!x.got),...list.filter(x=>x.got)])
     h+=`<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`;
   if(!list.length)h+='<p class="empty">No groceries yet.</p>';
@@ -343,7 +462,7 @@ function vSetup(){
   const s=S.settings||{};
   h+=`<form class="box" id="tf"><label>Trip name<input id="tName" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><label>Shared playlist link <span class="hint">optional, starts with https://</span><input id="tPl" value="${esc(s.playlist||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
   const hi=s.houseInfo||{};
-  h+=band('House info','lav','Shows on everyone\'s My stuff tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
+  h+=band('House info','lav','Shows on everyone\'s Home tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
   h+=`<form class="box" id="hif"><div class="two"><label>Check-in<input id="hiIn" value="${esc(hi.checkin||'')}"></label><label>Checkout<input id="hiOut" value="${esc(hi.checkout||'')}"></label><label>Door code<input id="hiCode" value="${esc(hi.code||'')}"></label><label>Parking<input id="hiPark" value="${esc(hi.parking||'')}"></label><label>Wifi name<input id="hiWifi" value="${esc(hi.wifi||'')}"></label><label>Wifi password<input id="hiPw" value="${esc(hi.wifiPw||'')}"></label></div><label>Good to know <span class="hint">house rules, trash day, checkout chores</span><textarea id="hiNotes">${esc(hi.notes||'')}</textarea></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save house info</button></div></form>`;
   h+=`<div class="bar"><button class="b ghost" data-act="openq">Open the welcome questionnaire</button><span class="hint">The questions each person sees the first time they open the trip.</span></div>`;
   h+=band('Households','lav');
@@ -400,6 +519,7 @@ function render(){
   const pl=String(s.playlist||'');$('#plWrap').innerHTML=pl.startsWith('https://')?`<a class="playlist" href="${esc(pl)}" target="_blank" rel="noopener">Add songs to the playlist</a>`:'';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
+  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=meals]').innerHTML='Dinners'+(open?` <span class="cnt">${open}</span>`:'')}
   const V={mine:vMine,plans:vPlans,meals:vMeals,packing:vPacking,groceries:vGroceries,travel:vTravel,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMeals)();
   if(!Q&&S.ready&&!S.stale)setTimeout(maybeQuestionnaire,0);
@@ -440,14 +560,13 @@ document.addEventListener('click',async ev=>{
   else if(a==='claim'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first, at the top of the list.');$('#meSel')?.focus();return}
     const w=whoArr(x);await store.put('items',x.id,{...strip(x),who:w.includes(me)?w.filter(i=>i!==me):[...w,me]})}
   else if(a==='got'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('items',x.id,{...strip(x),got:b.checked})}
-  else if(a==='mtab'){mealTab=b.dataset.m;try{localStorage.setItem('mealTab',mealTab)}catch(e){}render()}
   else if(a==='cleargot'){const key='cleargot';if(armed!==key){armed=key;b.textContent='Tap again to clear checked items';return}armed=null;for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got))await store.del('items',x.id)}
   else if(a==='editplan'){planEdit=true;render()}
   else if(a==='cancelplan'){planEdit=false;render()}
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
   else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:'House',house:true,createdAt:Date.now()})}
   else if(a==='pltab'){planTab=b.dataset.t;try{localStorage.setItem('planTab',planTab)}catch(e){}render()}
-  else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on My stuff) so your +1 counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
+  else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first (on Home) so your +1 counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
   else if(a==='sched'){schedIdea=b.dataset.id;render()}
   else if(a==='cancelsched'){schedIdea=null;render()}
   else if(a==='unsched'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('ideas',x.id,{...strip(x),day:'',time:''})}
@@ -508,7 +627,6 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='cf'){const v=$('#cNew').value.trim();if(!v)return;await saveSettings({...(S.settings||{}),households:[...households(),{id:'c'+newId(),name:v}]})}
   else if(f.id==='dayf'){const d=f.dataset.d,r0=S.dinners.find(x=>x.id===d)||{};editDay=null;await store.put('dinners',d,{chef:$('#dChef').value,dinner:$('#dDinner').value.trim(),drink:$('#dDrink').value.trim(),plan:r0.plan||''});render()}
   else if(f.id==='arrf'){const id=f.dataset.id,mode=$('#tMode').value;editArr=null;await store.put('travel',id,{mode,from:mode==='drive'?$('#tFrom').value.trim():'',arriveDate:$('#aDate').value,arriveTime:$('#aTime').value,departDate:$('#lDate').value,departTime:$('#lTime').value,note:$('#aNote').value.trim()});render()}
-  else if(f.dataset.food){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('food',newId(),{meal:f.dataset.food,item:it,where:f.querySelector('[name=where]').value.trim(),createdAt:Date.now()})}
   else if(f.dataset.kind){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('items',newId(),{item:it,kind:f.dataset.kind,group:(f.querySelector('[name=group]')?.value||'').trim(),who:[],got:false,createdAt:Date.now()})}
 });
 
@@ -545,7 +663,7 @@ function route(){
   if(secret!==trip)openTripPage(secret);
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
 }
 function renderMissing(){
@@ -597,9 +715,14 @@ function renderHome(){
   }
   $('#main').innerHTML=h;
 }
-document.addEventListener('click',ev=>{
+document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='nthh'){$('#ntList').insertAdjacentHTML('beforeend',hhInput());$('#ntList').lastElementChild.focus()}
+  else if(a==='makeit'){if(!me||readOnly)return;const d=b.dataset.d,r=dinnerOf(d);if(r.chef)return;b.disabled=true;b.textContent='Saving…';
+    const{id,...rest}=r;await store.put('dinners',d,{dinner:'',drink:'',plan:'',...rest,chef:me})}
+  else if(a==='gotravel'){pendingEditArr=me;location.hash='#travel'}
+  else if(a==='quickexp'){nextDraft=blankDraft();location.hash='#expenses'}
+  else if(a==='jumphouse'){ev.preventDefault();document.getElementById('houseinfo')?.scrollIntoView({behavior:'smooth'})}
   else if(a==='hidetip'){try{localStorage.setItem('tp:hidetip','1')}catch(e){}render()}
   else if(a==='forget'){const key='forget'+b.dataset.s;if(armed!==key){armed=key;b.textContent='Tap again. The trip itself stays.';return}armed=null;saveTrips(myTrips().filter(t=>t.secret!==b.dataset.s));renderHome()}
 });

@@ -24,20 +24,20 @@ A free, open source web app for planning a group vacation in a shared rental hou
 
 ## Screens (top tabs, in order)
 
-### 1. My stuff (the default screen)
-One page per household with everything that's theirs:
-- **Money:** next house installment owed ("First half, $1,226.22 to Ellen & Jason, due Mon 2/1"), other money owed, money coming to them. Each with pay buttons and "Mark as paid."
-- **Cooking:** their dinner nights, with headcount ("for about 12 adults and 7 kids") and every household's food needs.
-- **Bringing:** items they claimed, "everyone brings their own" items, and a count of unclaimed items.
-- **Getting there:** their travel summary.
-- **Your crew:** adults, kids, kids' ages, food needs, payment handles. Editable.
-- **House info:** check-in/out, address, door code, wifi and password (with Copy buttons), parking, notes.
+### 1. Home (the default screen)
+Changes with the trip's dates, so the most useful things are on top at each stage. Personal parts need the household picked on this device ("Who are you?").
+- **Before the trip ("Getting ready"):** a countdown ("12 days to go").
+  - **Your to-dos**, only what's still open: money owed (next house installment like "First half, $1,226.22 to Ellen & Jason, due Mon 2/1", and trip expenses, with pay buttons and "Mark as paid"), "Say who's coming," "Add when you're getting in," "Add how you like to get paid."
+  - **The group still needs:** nights without makers (with "We'll make it"), packing items nobody's bringing (first five, with "I'll bring it"), households that haven't added travel.
+  - **What you signed up for:** their dinner nights (with headcount and food needs), what they're bringing, their travel.
+  - **Your crew** (editable) and **House info**.
+- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with buttons for the list and "+ Add an expense"; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
+- **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
 
-### 2. Meals
-Sub-tabs: Dinners, Breakfast, Lunch, Snacks.
-- **Dinners:** one row per night from check-in to the night before checkout. Fields: makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers." The tab shows a count of those.
+### 2. Dinners
+- One row per night from check-in to the night before checkout. Fields: makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers." The tab shows a count of those.
 - Header line with total headcount and a food-needs note.
-- **Breakfast / Lunch / Snacks:** simple lists, each item with an optional "who or which store."
+- Breakfast, lunch and snacks don't have their own lists. Anything to buy goes on the grocery list. (An earlier version had separate Breakfast, Lunch and Snacks lists; they were folded into Groceries because they were really a second shopping list.)
 
 ### 3. Plans
 Sub-tabs: Itinerary, Ideas.
@@ -50,7 +50,7 @@ Sub-tabs: Itinerary, Ideas.
 - Each tab shows a count of unclaimed items.
 
 ### 5. Groceries
-One plain checklist, checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
+A running list of what to buy, for a big grocery run or a quick stop. No claims and no store names: whoever goes shopping uses the list. Checked items drop to the bottom, "Clear checked items." (An earlier version had a separate Bulk buys list. It was removed because one list is simpler.)
 
 ### 6. Travel
 - Each household: Driving or Flying. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival.
@@ -103,7 +103,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - trip: name, house name, address, start, end, playlist URL, packing categories (ordered), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles
 - dinners: date, makers, meal, drink
-- food ideas: meal type (breakfast/lunch/snack), item, who/where
+- food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
 - items: kind (packing or grocery), category (packing category; blank for groceries), name, claimed by (list), checked
 - travel: household, mode, from, arrive date/time, depart date/time, note

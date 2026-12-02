@@ -11,11 +11,11 @@ A free, open source planner for a group vacation in a shared rental house: meals
 
 | Screen | What it does |
 | --- | --- |
-| My stuff | Everything that's yours: money owed, your dinner nights, what you're bringing, your travel, the house info |
-| Meals | Who's making dinner each night, plus breakfast, lunch and snack lists |
+| Home | Changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what |
+| Dinners | Who's making dinner each night, the meal, and the fun drink |
 | Plans | Suggest things to do, +1 the good ones, and put them on a day |
 | Packing | Who's bringing what, by category |
-| Groceries | One shared grocery checklist |
+| Groceries | One running list of what to buy, checked off at the store |
 | Travel | Who's driving or flying, and when everyone gets in |
 | Money | Expenses, payments, who owes who, and the house payment plan |
 | Trip setup | Dates, house info, households, edit PIN, copy a trip, backups |
