@@ -19,7 +19,7 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - The link holds an unguessable secret (at least 128 bits, like `/t/8fK2…`). Nobody can list trips or read a trip without its secret. Enforce this on the server or database side (for example, Supabase row level security that checks the secret), not just in the page.
 - Optional edit PIN set by the organizer. Without the PIN the trip is read-only. Off by default.
 - "Who are you?" is a per-device choice (local storage), not a login.
-- Multiple trips: a device remembers trips it has opened ("Your trips" list on the home page, shown above "Start a trip"). Inside a trip, the footer has one "All trips" link back to that page.
+- Multiple trips: a device remembers trips it has opened ("Your trips" list on the home page, shown above "Start a trip"). Inside a trip, the footer has one "My Trips" link back to that page.
 - "Start a new trip from this one": copies households, packing categories and items (unclaimed), with no money.
 - Export a trip to CSV or JSON for backup.
 
