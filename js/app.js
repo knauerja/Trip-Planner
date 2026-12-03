@@ -416,7 +416,8 @@ function activeRun(){
   const r=S.settings?.storeRun;
   return r&&r.by&&Date.now()<(Number(r.until)||0)&&households().some(c=>c.id===r.by)?r:null;
 }
-const isNewSinceRun=(x,r)=>r&&r.by===me&&!x.got&&(Number(x.createdAt)||0)>(Number(r.startedAt)||0);
+// Items someone else added after the shopper left. (Things the shopper adds themselves aren't "new" to them.)
+const isNewSinceRun=(x,r)=>r&&r.by===me&&!x.got&&x.addedBy!==me&&(Number(x.createdAt)||0)>(Number(r.startedAt)||0);
 const minutesAgo=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<1?'just now':m===1?'1 minute ago':m<60?`${m} minutes ago`:'over an hour ago'};
 
 /** The "Which store?" box, or the button that opens it. */
@@ -801,7 +802,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='cf'){const v=$('#cNew').value.trim();if(!v)return;await saveSettings({...(S.settings||{}),households:[...households(),{id:'c'+newId(),name:v}]})}
   else if(f.id==='dayf'){const d=f.dataset.d,r0=S.dinners.find(x=>x.id===d)||{};editDay=null;await store.put('dinners',d,{chef:$('#dChef').value,dinner:$('#dDinner').value.trim(),drink:$('#dDrink').value.trim(),plan:r0.plan||''});render()}
   else if(f.id==='arrf'){const id=f.dataset.id,mode=$('#tMode').value;editArr=null;await store.put('travel',id,{mode,from:mode==='drive'?$('#tFrom').value.trim():'',arriveDate:$('#aDate').value,arriveTime:$('#aTime').value,departDate:$('#lDate').value,departTime:$('#lTime').value,note:$('#aNote').value.trim()});render()}
-  else if(f.dataset.kind){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('items',newId(),{item:it,kind:f.dataset.kind,group:(f.querySelector('[name=group]')?.value||'').trim(),who:[],got:false,createdAt:Date.now()})}
+  else if(f.dataset.kind){const it=f.querySelector('[name=item]').value.trim();if(!it)return;await store.put('items',newId(),{item:it,kind:f.dataset.kind,group:(f.querySelector('[name=group]')?.value||'').trim(),who:[],got:false,addedBy:me||'',createdAt:Date.now()})}
 });
 
 
