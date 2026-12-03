@@ -404,7 +404,8 @@ function everyonesList(){
     if(packFilter==='needs'&&!items.length)continue;
     h+=`<div class="grp">${esc(g)}${n?` <span class="cnt">${n}</span>`:''}</div>`;
     for(const x of items){const w=whoArr(x),mine=me&&w.includes(me);
-      h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="x" data-act="del" data-col="items" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.item)}">×</button>`}</div></div>`}
+      if(editPack===x.id&&!readOnly){h+=packEditForm(x,cats);continue}
+      h+=`<div class="row"><div><div class="t">${esc(x.item)}</div><div class="chips">${w.length?w.map(chipOf).join(''):'<span class="need">Nobody yet</span>'}</div></div><div class="a">${readOnly||w.includes('all')?'':mine?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Never mind</button>`:w.length?`<button class="b ghost small" data-act="claim" data-id="${esc(x.id)}">Me too</button>`:`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}${readOnly?'':`<button class="b ghost small" data-act="editpack" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.item)}">Edit</button>`}</div></div>`}
     if(!all.length)h+=`<div class="row"><div class="m blank">Nothing here yet.</div><div class="a">${readOnly||cats.length<2?'':`<button class="b ghost small" data-act="rmcat" data-g="${esc(g)}">Remove category</button>`}</div></div>`;
   }
   return h;
@@ -775,10 +776,35 @@ const store={
   async del(col,id){if(readOnly)return;try{await backend.del(col,id)}catch(e){fail(e)}}
 };
 function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else just removed that, so your change wasn\'t saved.':String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
+/* ---------- Undo ----------
+   Deleting takes one tap. A note at the bottom says what went and offers Undo for a few
+   seconds, which saves the same records back (same ids, so claims and packed checks return). */
+let undoTimer=0;
+async function removeWithUndo(col,ids){
+  const recs=ids.map(id=>(S[col]||[]).find(x=>x.id===id)).filter(Boolean);
+  if(!recs.length)return;
+  // Close any edit form for what's going, and let go of the cursor so the screen redraws.
+  editGro=null;editPack=null;if(editing&&ids.includes(editing)){editing=null;draft=null}
+  document.activeElement?.blur?.();
+  for(const r of recs)await store.del(col,r.id);
+  render();
+  const r=recs[0],text=recs.length>1?`Removed ${recs.length} items`
+    :col==='payments'?`Removed the payment from ${nameOf(r.from)} to ${nameOf(r.to)}`:`Removed “${r.item||r.title||'item'}”`;
+  showUndo(text,async()=>{for(const r of recs)await store.put(col,r.id,strip(r));render()});
+}
+function showUndo(text,undo){
+  let t=$('#undo');
+  if(!t){document.body.insertAdjacentHTML('beforeend','<div id="undo" class="undo" role="status" aria-live="polite"></div>');t=$('#undo')}
+  t.innerHTML=`<span>${esc(text)}</span><button type="button" class="b small">Undo</button>`;
+  t.classList.add('show');clearTimeout(undoTimer);
+  const hide=()=>{t.classList.remove('show');clearTimeout(undoTimer)};
+  t.querySelector('button').onclick=async()=>{hide();try{await undo()}catch(e){alertNote('That couldn\'t be put back. Try adding it again.')}};
+  undoTimer=setTimeout(hide,7000);
+}
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
 const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -795,7 +821,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='sh'){syncDraft();const id=b.dataset.id;draft.shares[id]=Math.max(0,Math.min(20,(draft.shares[id]||0)+Number(b.dataset.d)));rerenderShares()}
   else if(a==='allone'){syncDraft();households().forEach(c=>draft.shares[c.id]=1);rerenderShares()}
   else if(a==='mode'){syncDraft();draft.mode=b.dataset.m;if(draft.mode==='custom'&&!households().some(c=>draft.shares[c.id]>0))households().forEach(c=>draft.shares[c.id]=1);render()}
-  else if(a==='del'){const key=b.dataset.col+b.dataset.id;if(armed!==key){armed=key;const o=b.textContent;b.textContent=b.classList.contains('x')?'Remove?':'Tap again to delete';b.style.width='auto';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o;b.style.width=''}},3000);return}armed=null;await store.del(b.dataset.col,b.dataset.id)}
+  else if(a==='del'){await removeWithUndo(b.dataset.col,[b.dataset.id])}
   else if(a==='markpaid'){b.disabled=true;b.textContent='Saving…';await store.put('payments',newId(),{from:b.dataset.f,to:b.dataset.t,amount:Number(b.dataset.a),date:today(),note:'Settled up',createdAt:Date.now()})}
   else if(a==='editday'){editDay=b.dataset.d;render();$('#dChef')?.focus()}
   else if(a==='cancelday'){editDay=null;render()}
@@ -805,7 +831,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='claim'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your household first, at the top of the list.');$('#meSel')?.focus();return}
     const w=whoArr(x);await store.put('items',x.id,{...strip(x),who:w.includes(me)?w.filter(i=>i!==me):[...w,me]})}
   else if(a==='got'){const x=S.items.find(i=>i.id===b.dataset.id);if(!x)return;await store.put('items',x.id,{...strip(x),got:b.checked})}
-  else if(a==='cleargot'){const key='cleargot';if(armed!==key){armed=key;b.textContent='Tap again to clear checked items';return}armed=null;for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got))await store.del('items',x.id)}
+  else if(a==='cleargot'){await removeWithUndo('items',S.items.filter(x=>x.kind==='grocery'&&x.got).map(x=>x.id))}
   else if(a==='editplan'){planEdit=true;render()}
   else if(a==='cancelplan'){planEdit=false;render()}
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
@@ -911,7 +937,7 @@ function route(){
   const openPayForm=v==='payments';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;editPack=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();
@@ -1005,6 +1031,24 @@ document.addEventListener('submit',async ev=>{
    "Just for us": items with kind 'personal' and owner = the household. Other households never
      see them in the app. They're stored with the trip like everything else, so they aren't
      secret from someone digging through a backup; they're just kept out of everyone else's way. */
+/** Rename a packing item (and, on Everyone's list, move it to another category). */
+let editPack=null;
+function packEditForm(x,cats){
+  const g=cats&&cats.length?`<label>Category<select id="peCat">${cats.map(c=>`<option ${c===x.group?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`:'';
+  return `<form class="box packedit" data-id="${esc(x.id)}" style="margin:6px 0"><label>Item<input id="peName" value="${esc(x.item)}" maxlength="80" required></label>${g}<div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelpack">Cancel</button><button type="button" class="b danger small" data-act="del" data-col="items" data-id="${esc(x.id)}">Remove</button></div></form>`;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='editpack'){editPack=b.dataset.id;render();$('#peName')?.focus()}
+  else if(a==='cancelpack'){editPack=null;render()}
+});
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;if(!f.classList.contains('packedit'))return;ev.preventDefault();
+  const x=S.items.find(i=>i.id===f.dataset.id);const name=$('#peName').value.trim();
+  editPack=null;
+  if(x&&name){const cat=$('#peCat')?.value;await store.put('items',x.id,{...strip(x),item:name,...(cat?{group:cat}:{})})}
+  render();
+});
 /** Can this device see this item? Everything except other households' "just for us" items. */
 const visibleItem=x=>x.kind!=='personal'||x.owner===me;
 const packedIds=()=>new Set(Array.isArray(profOf(me).packed)?profOf(me).packed:[]);
@@ -1017,7 +1061,7 @@ function ourPackingItems(){
 function ourPacking(){
   const{group,own,total,done}=ourPackingItems();
   let h=band('Our packing','blu',total?`${done} of ${total} packed. Check things off as they go in the car.`:'Everything your household is bringing, in one place.');
-  const row=i=>`<div class="row" style="padding:0"><label class="chk${i.packed?' got':''}" style="border:0"><input type="checkbox" data-act="${i.own?'got':'packed'}" data-id="${esc(i.x.id)}" ${i.packed?'checked':''} ${readOnly?'disabled':''} aria-label="Packed: ${esc(i.x.item)}"><span>${esc(i.x.item)}${!i.own&&whoArr(i.x).includes('all')?' <span class="hint">everyone brings their own</span>':''}</span></label><div class="a">${i.own&&!readOnly?`<button class="x" data-act="del" data-col="items" data-id="${esc(i.x.id)}" aria-label="Remove ${esc(i.x.item)}">×</button>`:''}</div></div>`;
+  const row=i=>i.own&&editPack===i.x.id&&!readOnly?packEditForm(i.x):`<div class="row" style="padding:0"><label class="chk${i.packed?' got':''}" style="border:0"><input type="checkbox" data-act="${i.own?'got':'packed'}" data-id="${esc(i.x.id)}" ${i.packed?'checked':''} ${readOnly?'disabled':''} aria-label="Packed: ${esc(i.x.item)}"><span>${esc(i.x.item)}${!i.own&&whoArr(i.x).includes('all')?' <span class="hint">everyone brings their own</span>':''}</span></label><div class="a">${i.own&&!readOnly?`<button class="b ghost small" data-act="editpack" data-id="${esc(i.x.id)}" aria-label="Edit ${esc(i.x.item)}">Edit</button>`:''}</div></div>`;
   h+='<div class="grp">For the group</div>'+(group.length?group.map(row).join(''):'<p class="empty">Nothing yet. Tap "I\'ll bring it" on anything in the other tabs.</p>');
   h+='<div class="grp">Just for us</div><p class="hint" style="margin:6px 2px">Only your household sees these in the app. Handy for things like a pack\'n\'play or a baby monitor.</p>';
   h+=own.map(row).join('');

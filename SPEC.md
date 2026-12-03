@@ -48,13 +48,13 @@ One card per day, from check-in to checkout, in the order the day happens. (Dinn
 
 ### 3. Packing
 Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlier versions had a tab per category; they were folded into one list with headings so people don't tap through tabs to find what still needs someone.) The household picker only shows here when this device hasn't picked a household yet; otherwise it's changed from Home ("Not you?").
-- **Everyone's list:** an "Add an item" box at the top (name, category, Add, on one row), then one row of filter buttons, then the shared items under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" (at the end of the filter row) adds others (Beach stuff, Kid stuff), and empty categories can be removed. Each heading and category filter shows a count of unclaimed items.
+- **Everyone's list:** an "Add an item" box at the top (name, category, Add, on one row), then one row of filter buttons, then the shared items under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" (at the end of the filter row) adds others (Beach stuff, Kid stuff), and empty categories can be removed. Each heading and category filter shows a count of unclaimed items. Each item has an Edit button: rename it, move it to another category, or remove it.
   - Filters: **All** (the default), **Needs someone** (only unclaimed items, across all categories; shown only when something needs someone), and one per category. On phones the row scrolls sideways. Home's links to the packing list open this view on Needs someone.
   - Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
   - The category picker follows the category filter, or else remembers the last category used.
 - **Our packing** (shown once a household is picked on this device): one checklist of everything that household is taking, with a "packed" checkbox on each item and "3 of 12 packed" at the top.
   - **For the group:** shared items the household signed up for, plus "everyone brings their own" items. Packed checkmarks are saved per household, so partners on different phones see the same progress and other households don't see them.
-  - **Just for us:** items only that household needs (a pack'n'play, a baby monitor). Other households never see them in the app, in counts, or in their backups. They're stored with the trip like everything else, so they keep things out of everyone's way but aren't a place for secrets.
+  - **Just for us:** items only that household needs (a pack'n'play, a baby monitor). Other households never see them in the app, in counts, or in their backups. They're stored with the trip like everything else, so they keep things out of everyone's way but aren't a place for secrets. Each has an Edit button to rename or remove it.
   - Home's "You're bringing" card shows the packed progress with a link here. "Start a new trip from this one" copies each household's own list, unchecked.
 
 ### 4. Groceries
@@ -86,6 +86,9 @@ The organizer collects song suggestions (for example with a Google Form), builds
 - **Trip setup → Music:** a song request link, and any number of playlists ("Travel," "Beach," "Chilling at the house," "Party"), each with a Spotify link and an Apple Music link. Links are optional until the playlist is ready to share.
 - **Home → Music:** each playlist that has at least one link, with a button per app. The app a device tapped last is listed first. Playlists without links yet are named with "They'll show up here once they're shared." Before and during the trip, a "Suggest songs for the playlists" button opens the song request link.
 - (Earlier versions had one playlist link as a button at the top of every screen. A trip that still has only that link shows it as the song request link.)
+
+## Removing things, and Undo
+Removing an item, idea, expense or payment takes one tap. A note at the bottom ("Removed “Cooler”") offers Undo for 7 seconds, which puts it back exactly as it was, with its claims and packed checks. "Clear checked items" on Groceries works the same way. Removing a household or a packing category still asks you to tap twice.
 
 ## Welcome questionnaire
 Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"). Steps:
