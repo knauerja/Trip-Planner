@@ -55,6 +55,35 @@ function payLinks(to,amt,note){
   for(const[k,label] of [['zelle','Zelle'],['apple','Apple Cash']]){const t=String(p[k]||'').trim();if(t)out.push(`<button class="paybtn" data-act="copy" data-v="${esc(t)}">${label}: ${esc(t)} · Copy</button>`)}
   return out.length?`<div class="paylinks">${out.join('')}</div>`:`<div class="hint">${esc(nameOf(to))} hasn't added a way to get paid yet.</div>`;
 }
+/* ---------- "Did you send it?" ----------
+   Tapping a pay button (or copying a Zelle/Apple Cash number) remembers which payment it was.
+   When the person comes back to Beach Week, it asks whether they sent it, so one tap records it.
+   Nothing is marked paid without a yes: the app can't see inside Venmo, Cash App or PayPal. */
+let sentAsk=null;
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('.paybtn');if(!b||readOnly||!trip)return;
+  const box=b.closest('.why,.mcard'),m=box&&box.querySelector('[data-act=markpaid],[data-act=hpay]');if(!m)return;
+  const d=m.dataset,house=d.act==='hpay',to=house?houseExp()?.paidBy:d.t;if(!to)return;
+  sentAsk={trip,house,from:house?d.c:d.f,to,amt:Number(d.a),at:Date.now()};
+});
+function askIfSent(){
+  const q=sentAsk;if(!q||document.visibilityState!=='visible')return;
+  if(q.trip!==trip||Date.now()-q.at>3*3600e3){sentAsk=null;return}   // a different trip, or hours later
+  if(Date.now()-q.at<1500)return;                                       // they haven't actually left yet
+  sentAsk=null;
+  let t=$('#sentask');
+  if(!t){document.body.insertAdjacentHTML('beforeend','<div id="sentask" class="sentask" role="dialog" aria-live="polite"></div>');t=$('#sentask')}
+  t.innerHTML=`<p>Did you send <b>${money(q.amt)}</b> to <b>${esc(nameOf(q.to))}</b>?</p><div class="bar" style="margin:0"><button type="button" class="b" data-sent="yes">Yes, mark as paid</button><button type="button" class="b ghost" data-sent="no">Not yet</button></div>`;
+  t.classList.add('show');
+  t.onclick=async e=>{const a=e.target.closest('[data-sent]');if(!a)return;t.classList.remove('show');
+    if(a.dataset.sent!=='yes')return;
+    const id=newId();
+    try{await store.put('payments',id,{from:q.from,to:q.to,amount:q.amt,date:today(),note:q.house?'House':'Settled up',...(q.house?{house:true}:{}),createdAt:Date.now()});
+      showUndo(`Marked ${money(q.amt)} to ${nameOf(q.to)} as paid`,async()=>{await store.del('payments',id);render()})}
+    catch(err){alertNote('That didn\'t save. Tap "Mark as paid" to try again.')}};
+}
+document.addEventListener('visibilitychange',askIfSent);
+window.addEventListener('focus',askIfSent);
 const crewOf=id=>{const p=profOf(id);return{ad:Number(p.adults)||0,kd:Number(p.kids)||0}};
 function headcount(){let ad=0,kd=0,known=0;households().forEach(c=>{const x=crewOf(c.id);if(x.ad||x.kd)known++;ad+=x.ad;kd+=x.kd});return{ad,kd,known}}
 function needsList(){return households().map(c=>({c,n:String(profOf(c.id).needs||'').trim()})).filter(x=>x.n)}
