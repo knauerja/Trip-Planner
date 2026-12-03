@@ -73,9 +73,19 @@ const meBar=()=>readOnly?'':`<div class="me"><label for="meSel" style="display:i
 /* ---------- Home (crew form and house info, used below) ---------- */
 let editCrew=false;
 function crewForm(p){const pay=p.pay||{};return`<form class="box" id="crewf"><h3>Your crew</h3><div class="two"><label>Adults<input id="cAd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.adults??2)}"></label><label>Kids<input id="cKd" type="number" min="0" max="20" inputmode="numeric" value="${esc(p.kids??0)}"></label></div><label>Kids' ages <span class="hint">optional, helps with tickets, cribs and car seats</span><input id="cAges" value="${esc(p.ages||'')}"></label><label>Food needs <span class="hint">allergies or things you don't eat, so the cooks know</span><input id="cNeeds" value="${esc(p.needs||'')}"></label><h3 style="margin-top:6px">How you like to get paid</h3><p class="hint" style="margin:-6px 0 0">Fill in any you use. Venmo, Cash App and PayPal get a button with the amount filled in.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="pay_${k}" value="${esc(pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelcrew">Cancel</button></div></form>`}
+/** Text with any https:// web addresses turned into links. Everything else stays plain text.
+    The link shows a short label ("vrbo.com/4892235") and opens in a new tab. */
+function linkify(text){
+  return String(text||'').split(/(https:\/\/[^\s<>"']+)/).map((part,i)=>{
+    if(i%2===0)return esc(part);
+    const url=part.replace(/[.,;:!?)]+$/,''),tail=part.slice(url.length);
+    const label=url.replace(/^https:\/\/(www\.)?/,'').replace(/[?#].*$/,'').replace(/\/$/,'');
+    return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label.length>40?label.slice(0,38)+'…':label)}</a>${esc(tail)}`;
+  }).join('');
+}
 function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">House info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
-  const add=(k,v,copy)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
-  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code,true);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes);
+  const add=(k,v,copy,links)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd${links?' class="notes"':''}>${links?linkify(v):esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
+  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code,true);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes,false,true);
   return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No house info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
 /* ---------- Home: changes with the calendar ----------
    Before the trip: "Getting ready"  (countdown, your to-dos, what the group still needs)

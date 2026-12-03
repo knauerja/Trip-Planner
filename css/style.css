@@ -340,3 +340,5 @@ button.danger{background:var(--coralSoft);color:var(--pays)}
 /* Quick expense: what, amount and Add on one row */
 form.qexp{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;margin:8px 0 0}
 form.qexp button[type=submit]{background:var(--coral);color:var(--coralInk)}
+/* House notes keep their line breaks */
+.kv dd.notes{white-space:pre-line}
