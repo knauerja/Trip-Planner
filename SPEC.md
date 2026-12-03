@@ -10,6 +10,7 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - **Phone first.** Most people open it from a group text. Everything works one-handed at 360px wide.
 - **Plain language, no emoji.** Short labels like "I'll bring it" and "Mark as paid." Each section has its own color (a dot on its headers). The five tabs also have simple line icons: a house, calendar, suitcase, shopping cart and dollar sign.
 - **The look ("Beach"):** a header that is a sunrise over the ocean: a warm glow on the horizon, the sun half risen at the right with its reflection on the water, a band of deeper-blue sea, and a white line of foam where the water meets the sand. Nothing moves, a sand-colored page, white cards with soft shadows and no borders, sea for actions and coral for adding and starting things. The start page shows the logo next to "Beach Week." Light and dark versions.
+- **Type of trip:** each trip picks Beach, Winter cabin, Summer cabin / camping, or City (in Trip setup, on "Start a trip," and on "Start a new trip from this one," which defaults to the current trip's type). It's saved as `settings.theme` (`beach`, `winter`, `summer`, `city`); a trip with none is Beach, so older trips look the same. The type changes only the banner picture and the colors, never what's on the page: Winter cabin is snowy pines and hills under a pale winter sky with a low sun (a moon and stars in dark mode), dark lettering in light mode and a cool page; Summer cabin / camping is a pine forest and green hills against a warm evening sky with the sun setting, on an earthy page with forest-green actions; City is a skyline under a bright daytime sky with the sun and a few clouds (at night in dark mode, with lit windows and stars), on a cool gray page with blue actions. Same technique as Beach (drawings built into the stylesheet), nothing moves, light and dark versions. The start page always uses Beach.
 - **Households, not individuals.** The unit is a couple or family ("Banjo," "Zac & Kara"). Each has a headcount.
 - **Simple by default.** The group that inspired this abandoned a spreadsheet because it had too many tabs. Fewer screens, fewer fields, sensible defaults.
 
@@ -79,7 +80,7 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
 - **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
-Trip name, house name, address, dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+Trip name, house name, address, type of trip (see the look), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
 
 ### Music
 The organizer collects song suggestions (for example with a Google Form), builds the playlists, and shares them shortly before the trip. Many groups use more than one music app.

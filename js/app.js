@@ -9,6 +9,19 @@ import * as backend from './store.js?v=__VERSION__';
 // The name people see for the app. Also set in index.html (title, home-screen label, link preview)
 // and manifest.webmanifest. The project itself is "Trip Planner" (see README).
 const APP_NAME='Beach Week';
+/* Type of trip: changes the banner picture and the colors. No theme saved means Beach. */
+const THEMES=[['beach','Beach'],['winter','Winter cabin'],['summer','Summer cabin / camping'],['city','City']];
+const THEME_IDS=THEMES.map(t=>t[0]);
+const themeOf=s=>THEME_IDS.includes(s?.theme)?s.theme:'beach';
+const themeOptions=cur=>THEMES.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('');
+const themePicker=(id,cur)=>`<label>Type of trip <span class="hint">changes the banner picture and colors</span><select id="${id}">${themeOptions(cur)}</select></label>`;
+// The browser bar color on phones follows the banner's sky.
+const THEME_BAR={beach:['#0e6e6e','#0e6e6e'],winter:['#c9dcea','#0f2236'],summer:['#7a3f2c','#2c2030'],city:['#2c6cbd','#12142a']};
+function applyTheme(t){
+  t=THEME_IDS.includes(t)?t:'beach';
+  if(t==='beach')delete document.body.dataset.theme;else document.body.dataset.theme=t;
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEME_BAR[t][matchMedia('(prefers-color-scheme: dark)').matches?1:0];
+}
 import { SECTIONS, SECTION_KEYS, guessSection, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
@@ -741,7 +754,7 @@ function vSetup(){
   let h=banner()+band('Trip setup','lav')+`<div class="mcard"><div class="m">Trip link. Anyone with it can open this trip.</div><div class="sharelink" style="margin:6px 0">${esc(tripLink())}</div><button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button></div>`;
   if(readOnly)return h+band('Households','lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
-  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" placeholder="House or rental name" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label><div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
+  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" placeholder="House or rental name" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label>${themePicker('tTheme',themeOf(s))}<div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
   h+=musicForm();
   const hi=s.houseInfo||{};
   h+=band('House info','lav','Shows on everyone\'s Home tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
@@ -793,6 +806,7 @@ function render(){
   pending=false;
   if(!trip)return renderHome();
   document.body.classList.remove('home');
+  applyTheme(S.ready&&!S.missing?themeOf(S.settings):myTrips().find(t=>t.secret===trip)?.theme);
   if(!S.ready){$('#main').innerHTML=S.stale?'<div class="note warn">Can\'t reach the trip right now. Check your internet connection. This page keeps trying.</div>':'<p class="empty">Loading the trip…</p>';return}
   if(S.missing)return renderMissing();
   const s=S.settings||{},name=s.name||APP_NAME;$('#tripName').textContent=name;document.title=name;
@@ -839,7 +853,7 @@ function showUndo(text,undo){
   undoTimer=setTimeout(hide,7000);
 }
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
-const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',theme:THEME_IDS.includes(s.theme)?s.theme:undefined,place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
 const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
@@ -923,7 +937,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='hpf'){const e=houseExp(),amt=parseAmt($('#hAmt').value);if(!e)return;if(!amt)return amtCheck($('#hAmt'),'1200.00');
     await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:'House',house:true,createdAt:Date.now()})}
   else if(f.id==='tf'){
-    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),start:$('#tStart').value,end:$('#tEnd').value})}
+    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),theme:$('#tTheme').value,start:$('#tStart').value,end:$('#tEnd').value})}
   else if(f.id==='planf'){const e=houseExp();if(!e)return;const n=Number($('#plParts').value)||1,dd=[...Array(n)].map((_,k)=>$('#plD'+k)?.value||'');planEdit=false;await store.put('expenses',e.id,{...strip(e),parts:n,dueDates:dd});render()}
   else if(f.id==='ideaf'){const t=$('#iTitle').value.trim(),l=$('#iLink').value.trim();if(!t)return;if(l&&!l.startsWith('https://'))return alertNote('Links need to start with https://');await store.put('ideas',newId(),{title:t,note:$('#iNote').value.trim(),link:l,by:me||'',votes:me?[me]:[],day:'',time:'',createdAt:Date.now()})}
   else if(f.classList.contains('sched')&&f.dataset.id){const x=S.ideas.find(i=>i.id===f.dataset.id);if(!x)return;schedIdea=null;await store.put('ideas',x.id,{...strip(x),day:$('#sDay').value,time:$('#sTime').value});render()}
@@ -988,14 +1002,14 @@ function renderMissing(){
 const TRIPS_KEY='tp:trips';
 function myTrips(){try{const a=JSON.parse(localStorage.getItem(TRIPS_KEY)||'[]');return Array.isArray(a)?a.filter(t=>t&&backend.isSecret(t.secret)):[]}catch(e){return[]}}
 function saveTrips(list){try{localStorage.setItem(TRIPS_KEY,JSON.stringify(list.slice(0,50)))}catch(e){}}
-function remember(secret,s){saveTrips([{secret,name:s.name||'Trip',place:s.place||'',start:s.start||'',end:s.end||''},...myTrips().filter(t=>t.secret!==secret)])}
+function remember(secret,s){saveTrips([{secret,name:s.name||'Trip',place:s.place||'',start:s.start||'',end:s.end||'',theme:themeOf(s)},...myTrips().filter(t=>t.secret!==secret)])}
 function rememberTrip(){if(trip&&S.settings)remember(trip,S.settings)}
 
 /* ---------- Home page ---------- */
 let created='';   // secret of a trip just started on this page
 const hhInput=(v='')=>`<input class="ntHH" value="${esc(v)}" placeholder="Household name" aria-label="Household name" maxlength="60">`;
 function renderHome(){
-  document.body.classList.add('home');document.title=APP_NAME;
+  document.body.classList.add('home');applyTheme('beach');document.title=APP_NAME;
   $('#tripName').textContent=APP_NAME;
   $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
   let h='';
@@ -1021,6 +1035,7 @@ function renderHome(){
     h+=band('Start a trip','grn','Takes a minute. You can change all of this later.');
     h+=`<form class="box" id="newtrip"><label>Trip name<input id="ntName" placeholder="Trip name" required maxlength="80"></label>
     <label>House name <span class="hint">optional</span><input id="ntPlace" placeholder="House or rental name" maxlength="80"></label>
+    ${themePicker('ntTheme','beach')}
     <div class="two"><label>Check-in<input id="ntStart" type="date"></label><label>Checkout<input id="ntEnd" type="date"></label></div>
     <div><div style="font-weight:600;font-size:14px">Households</div><div class="hint">Each couple or family who'll split costs together.</div></div>
     <div id="ntList" style="display:grid;gap:8px">${hhInput()}${hhInput()}${hhInput()}</div>
@@ -1055,7 +1070,7 @@ document.addEventListener('submit',async ev=>{
   if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
   if(!names.length)return alertNote('Add at least one household.');
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return alertNote('Two households have the same name.');
-  const settings={name,place,address:'',playlist:'',start,end,households:names.map(n=>({id:'h'+newId(),name:n})),packGroups:[...DEF_CATS],houseInfo:{}};
+  const settings={name,place,theme:$('#ntTheme').value,address:'',playlist:'',start,end,households:names.map(n=>({id:'h'+newId(),name:n})),packGroups:[...DEF_CATS],houseInfo:{}};
   const btn=ev.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
   try{created=await backend.createTrip(settings);remember(created,settings);renderHome();window.scrollTo(0,0)}
   catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Check your connection and try again.')}
@@ -1183,7 +1198,7 @@ function setupExtras(){
     else h+=`<form class="box" id="pinset"><label>${pinState==='ok'?'New PIN':'Choose a PIN'} <span class="hint">6 to 12 digits. Share it only with people who should make changes.</span><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">${pinState==='ok'?'Change PIN':'Turn on edit PIN'}</button>${pinState==='ok'?'<button type="button" class="b ghost small" data-act="pinoff">Turn off edit PIN</button>':''}</div></form>`;
   }
   h+=band('Start a new trip from this one','lav','Copies the households, their details, the packing list with nobody signed up, and each household\'s own packing list, all unchecked. Leaves out money, meals, plans, travel and house info.');
-  h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" placeholder="Trip name" required maxlength="80"></label><label>House name <span class="hint">optional</span><input id="cpPlace" placeholder="House or rental name" maxlength="80" value="${esc(S.settings?.place||'')}"></label><div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
+  h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" placeholder="Trip name" required maxlength="80"></label><label>House name <span class="hint">optional</span><input id="cpPlace" placeholder="House or rental name" maxlength="80" value="${esc(S.settings?.place||'')}"></label>${themePicker('cpTheme',themeOf(S.settings))}<div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
   h+=band('Back up','lav','Download everything in this trip. CSV opens in Excel, Numbers or Google Sheets. JSON is a complete copy for safekeeping.');
   h+='<div class="bar"><button class="b ghost small" data-act="exportcsv">Download CSV</button><button class="b ghost small" data-act="exportjson">Download JSON</button></div>';
   return h;
@@ -1253,7 +1268,7 @@ document.addEventListener('submit',async ev=>{
     const name=$('#cpName').value.trim(),place=$('#cpPlace').value.trim(),start=$('#cpStart').value,end=$('#cpEnd').value;
     if(!name)return;if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
     const hs=households().map(c=>({id:c.id,name:c.name})),ids=hs.map(c=>c.id);
-    const settings={name,place,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{},grocerySections:S.settings?.grocerySections||{}};
+    const settings={name,place,theme:$('#cpTheme').value,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{},grocerySections:S.settings?.grocerySections||{}};
     const docs=[
       ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>{const{packed,...rest}=strip(p);return{c:'profiles',i:p.id,d:rest}}),
       ...S.items.filter(x=>x.kind==='personal'&&ids.includes(x.owner)).map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'personal',owner:x.owner,group:'',who:[],got:false,createdAt:x.createdAt||Date.now()}})),
