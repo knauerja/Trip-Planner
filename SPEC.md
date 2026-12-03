@@ -99,6 +99,8 @@ Opens the first time someone visits a trip on a device (bottom sheet, progress b
 
 Everything saves into the matching screens. A household that finished it isn't asked again.
 
+If someone skips it without picking a household, Home opens with a coral "Start here: Which household are you?" card at the very top (with a short pulse), and the "I'm with" box on Packing is coral too, until they pick.
+
 ## Money math (must match exactly)
 
 - An expense's cost is split by shares: household's part = amount × their shares ÷ total shares. Expenses with zero total shares are left out and flagged.

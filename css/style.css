@@ -342,3 +342,14 @@ form.qexp{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;mar
 form.qexp button[type=submit]{background:var(--coral);color:var(--coralInk)}
 /* House notes keep their line breaks */
 .kv dd.notes{white-space:pre-line}
+
+/* "Which household are you?" until someone picks: coral, first on the page, with a gentle pulse. */
+.pickme{border:2px solid var(--coral)!important;background:var(--coralSoft)!important;animation:pickpulse 1.6s ease-in-out 3}
+.mcard.pickme{display:grid;gap:10px}
+.pickme .t{font-size:18px}
+.pickme .pickrow{display:flex;flex-wrap:wrap;gap:8px}
+.pickme .pickrow .b{background:var(--coral);color:var(--coralInk)}
+.pickme .hint{margin:0}
+.starthere{justify-self:start;padding:2px 10px;border-radius:999px;background:var(--coral);color:var(--coralInk);font:700 12px/20px var(--fb);text-transform:uppercase;letter-spacing:.04em}
+@keyframes pickpulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--coral) 30%,transparent)}}
+@media (prefers-reduced-motion:reduce){.pickme{animation:none}}

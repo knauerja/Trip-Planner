@@ -71,7 +71,7 @@ function banner(){
   if(S.stale)h+='<div class="note warn">Can\'t reach the shared trip right now. What you see may be out of date.</div>';
   return h;
 }
-const meBar=()=>readOnly?'':`<div class="me"><label for="meSel" style="display:inline">I'm with</label><select id="meSel"><option value="">Pick your household</option>${optsHouseholds(me)}</select></div>`;
+const meBar=()=>readOnly?'':`<div class="me${me?'':' pickme'}"><label for="meSel" style="display:inline">I'm with</label><select id="meSel"><option value="">Pick your household</option>${optsHouseholds(me)}</select></div>`;
 
 
 /* ---------- Home (crew form and house info, used below) ---------- */
@@ -126,7 +126,8 @@ function homeHeader(phase){
 }
 
 function householdPicker(){
-  return card(`<div class="t" style="margin-bottom:8px">Which household are you?</div><div style="display:flex;flex-wrap:wrap;gap:8px">${households().map(c=>`<button class="b ghost small" data-act="pickme" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div><div class="hint" style="margin-top:6px">Remembered on this device, so your to-dos and money show here.</div>`);
+  // Shown first and in coral until someone picks, since most of the app depends on it.
+  return `<div class="mcard pickme"><span class="starthere">Start here</span><div class="t">Which household are you?</div><div class="pickrow">${households().map(c=>`<button class="b small" data-act="pickme" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}</div><div class="hint">Tap yours. It's remembered on this device, so your to-dos and money show up.</div></div>`;
 }
 
 /** Money cards for this household: house installment, trip expenses, and money coming to them.
@@ -256,8 +257,7 @@ function houseSection(){
 
 function vMine(){
   const phase=tripPhase(),known=me&&households().some(c=>c.id===me);
-  let h=banner()+homeHeader(known?phase:phase)+runBanner('home')+receiptCard();
-  if(!known)h+=householdPicker();
+  let h=banner()+(known?'':householdPicker())+homeHeader(phase)+runBanner('home')+receiptCard();
   if(phase==='before'){
     if(known)h+=yourTodos();
     h+=groupNeeds()+quickExpense()+musicSection('before');
