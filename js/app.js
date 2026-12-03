@@ -613,7 +613,14 @@ function vBalances(){
   h+=`<div class="seg" role="group" aria-label="How to settle"><button data-act="method" data-m="purchase" class="${method==='purchase'?'on':''}">Match purchases</button><button data-act="method" data-m="fewest" class="${method==='fewest'?'on':''}">Fewest payments</button></div>`;
   h+=`<p class="sub">${method==='purchase'?'Each payment goes to the household that bought the thing.':'Same totals, fewest Venmos. Payments may go to someone other than the buyer.'}</p>`;
   if(!list.length)h+=S.expenses.length?'<div class="done">Everyone is even. Nice work.</div>':'<p class="empty">Nothing owed yet. Add an expense to get started.</p>';
-  for(const p of list)h+=`<div class="pay"><div class="who">${dotOf(p.from)}${esc(nameOf(p.from))} <i>pays</i> ${dotOf(p.to)}${esc(nameOf(p.to))}</div><div class="amt">${money(p.amt)}</div><div class="why">${payLinks(p.to,p.amt,(S.settings?.name||'Trip')+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(p.from)}" data-t="${esc(p.to)}" data-a="${p.amt}" style="margin-top:6px">Mark as paid</button>`}</div></div>`;
+  // One card per paying household, with everyone they pay inside it. Yours comes first.
+  const payers=[...new Set(list.map(p=>p.from))].map(f=>({f,rows:list.filter(p=>p.from===f)})).map(g=>({...g,total:r2(g.rows.reduce((t,p)=>t+p.amt,0))}))
+    .sort((a,b)=>(b.f===me)-(a.f===me)||b.total-a.total);
+  for(const g of payers){
+    h+=`<div class="mcard paygrp" style="--c:${colorOf(g.f)}"><div class="payhead"><div class="who">${dotOf(g.f)}${esc(nameOf(g.f))}${g.f===me?' <span class="hint">(you)</span>':''}</div><div class="tot">pays ${money(g.total)}${g.rows.length>1?' total':''}</div></div>`;
+    for(const p of g.rows)h+=`<div class="pay"><div class="who"><i>to</i> ${dotOf(p.to)}${esc(nameOf(p.to))}</div><div class="amt">${money(p.amt)}</div><div class="why">${payLinks(p.to,p.amt,(S.settings?.name||'Trip')+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(p.from)}" data-t="${esc(p.to)}" data-a="${p.amt}">Mark as paid</button>`}</div></div>`;
+    h+='</div>';
+  }
   h+=band('Each household','mon',`Trip spending so far, not counting the house: ${money(k.total)}`)+'<div class="cards">';
   for(const c of cs){const b=k.bal[c.id];
     h+=`<div class="card" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}</h3><div class="bal ${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Gets back '+money(b):b<-0.005?'Pays '+money(-b):'Even'}</div><dl><dt>Paid for the group</dt><dd>${money(k.paid[c.id])}</dd><dt>Their share</dt><dd>${money(k.share[c.id])}</dd><dt>Sent to others</dt><dd>${money(k.sent[c.id])}</dd><dt>Received</dt><dd>${money(k.recv[c.id])}</dd></dl></div>`}

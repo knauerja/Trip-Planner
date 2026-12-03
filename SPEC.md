@@ -110,6 +110,7 @@ If someone skips it without picking a household, Home opens with a coral "Start 
 - Balance = paid for the group − their share + payments sent − payments received.
 - **Match purchases (default):** for each pair of households A and B, A owes B = (A's share of everything B paid for) − (B's share of everything A paid for) − (payments A sent B) + (payments B sent A). Show only positive results. Each payment traces back to what someone actually bought.
 - **Fewest payments:** greedy match of the largest debtor to the largest creditor until everyone is even.
+- **On screen (either way):** one card per household that owes money, headed with its name and total ("pays $117.50 total"), listing each household it pays with that amount, pay buttons and Mark as paid. The viewer's household comes first, then the biggest totals.
 - Round to the cent for display. Ignore anything under half a cent.
 - **House:** excluded from Who owes who. Each household's house share is split into equal installments (last one takes the rounding remainder). House payments from a household to the booker count toward the earliest unpaid installment first.
 
