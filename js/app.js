@@ -51,7 +51,7 @@ const profOf=id=>S.profiles.find(p=>p.id===id)||{};
 const PAY=[['venmo','Venmo','@username'],['cashapp','Cash App','$cashtag'],['paypal','PayPal','paypal.me name'],['zelle','Zelle','phone or email'],['apple','Apple Cash','phone number']];
 function payLinks(to,amt,note){
   const p=profOf(to).pay||{};
-  const out=payUrls(p,amt,note).map(u=>`<a class="paybtn${u.kind==='venmo'?' venmo':''}" href="${esc(u.url)}" target="_blank" rel="noopener">${u.label}</a>`);
+  const out=payUrls(p,amt,note).map(u=>`<a class="paybtn ${esc(u.kind)}" href="${esc(u.url)}" target="_blank" rel="noopener">${u.label}</a>`);
   for(const[k,label] of [['zelle','Zelle'],['apple','Apple Cash']]){const t=String(p[k]||'').trim();if(t)out.push(`<button class="paybtn" data-act="copy" data-v="${esc(t)}">${label}: ${esc(t)} · Copy</button>`)}
   return out.length?`<div class="paylinks">${out.join('')}</div>`:`<div class="hint">${esc(nameOf(to))} hasn't added a way to get paid yet.</div>`;
 }
