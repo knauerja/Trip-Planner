@@ -1,6 +1,6 @@
 {
-  "name": "Trip Planner",
-  "short_name": "Trip",
+  "name": "Beach Week",
+  "short_name": "Beach Week",
   "description": "Plan a group vacation from one shared link: meals, packing, plans and money.",
   "display": "standalone",
   "background_color": "#ffffff",

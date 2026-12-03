@@ -5,6 +5,10 @@
 // publishes the site (.github/workflows/deploy.yml), so phones never mix old and new files.
 import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js?v=__VERSION__';
 import * as backend from './store.js?v=__VERSION__';
+
+// The name people see for the app. Also set in index.html (title, home-screen label, link preview)
+// and manifest.webmanifest. The project itself is "Trip Planner" (see README).
+const APP_NAME='Beach Week';
 import { SECTIONS, SECTION_KEYS, guessSection, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
@@ -271,7 +275,7 @@ function vMine(){
   return h+homeScreenTip();
 }
 const tripLink=()=>location.origin+location.pathname+'#'+trip;
-const updateNote=()=>updateReady?'<div class="note"><b>A new version of Trip Planner is out.</b> <button class="b small" data-act="reloadapp" style="margin-left:6px">Reload</button></div>':'';
+const updateNote=()=>updateReady?`<div class="note"><b>A new version of ${APP_NAME} is out.</b> <button class="b small" data-act="reloadapp" style="margin-left:6px">Reload</button></div>`:'';
 /** On phones, a one-time tip about adding the trip to the home screen. */
 function homeScreenTip(){
   let hidden=false;try{hidden=localStorage.getItem('tp:hidetip')==='1'}catch(e){}
@@ -753,7 +757,7 @@ function render(){
   document.body.classList.remove('home');
   if(!S.ready){$('#main').innerHTML=S.stale?'<div class="note warn">Can\'t reach the trip right now. Check your internet connection. This page keeps trying.</div>':'<p class="empty">Loading the trip…</p>';return}
   if(S.missing)return renderMissing();
-  const s=S.settings||{},name=s.name||'Trip Planner';$('#tripName').textContent=name;document.title=name;
+  const s=S.settings||{},name=s.name||APP_NAME;$('#tripName').textContent=name;document.title=name;
   const when=fmtRange(s.start,s.end);
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
@@ -928,8 +932,8 @@ function rememberTrip(){if(trip&&S.settings)remember(trip,S.settings)}
 let created='';   // secret of a trip just started on this page
 const hhInput=(v='')=>`<input class="ntHH" value="${esc(v)}" aria-label="Household name" maxlength="60">`;
 function renderHome(){
-  document.body.classList.add('home');document.title='Trip Planner';
-  $('#tripName').textContent='Trip Planner';
+  document.body.classList.add('home');document.title=APP_NAME;
+  $('#tripName').textContent=APP_NAME;
   $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
   let h='';
   h+=updateNote();
@@ -1093,7 +1097,7 @@ function setupExtras(){
   let h='';
   if(!readOnly){
     h+=band('Edit PIN','lav',pinState==='ok'?'On. People without the PIN can look but can\'t change anything, and the house info is hidden from them.':'Off. Anyone with the link can make changes.');
-    if(practice)h+='<p class="hint">The edit PIN works once Trip Planner is connected to the shared database.</p>';
+    if(practice)h+='<p class="hint">The edit PIN works once the app is connected to the shared database.</p>';
     else h+=`<form class="box" id="pinset"><label>${pinState==='ok'?'New PIN':'Choose a PIN'} <span class="hint">6 to 12 digits. Share it only with people who should make changes.</span><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">${pinState==='ok'?'Change PIN':'Turn on edit PIN'}</button>${pinState==='ok'?'<button type="button" class="b ghost small" data-act="pinoff">Turn off edit PIN</button>':''}</div></form>`;
   }
   h+=band('Start a new trip from this one','lav','Copies the households, their details, the packing list with nobody signed up, and each household\'s own packing list, all unchecked. Leaves out money, meals, plans, travel and house info.');

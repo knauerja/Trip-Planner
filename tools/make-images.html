@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Make Trip Planner images</title>
+<title>Make app images</title>
 <style>
   body { font: 15px/1.5 system-ui, sans-serif; margin: 24px; background: #fff; color: #1d2230; }
   canvas { border: 1px solid #ddd; max-width: 100%; height: auto; display: block; margin: 8px 0 4px; }
@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<h1>Trip Planner images</h1>
+<h1>App images</h1>
 <p>This page draws the app icon and the link-preview picture. To change them, edit the drawing code below, open this page through the local server (http://localhost:8000/tools/make-images.html), and click each download link. Save the files into the <code>icons</code> folder with the names shown.</p>
 <div id="out"></div>
 <script>
@@ -58,8 +58,8 @@ function preview() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = COLORS.bg; ctx.fillRect(0, 0, 1200, 630);
   // The app's section colors, as a row of tabs.
-  const tabs = [['My stuff', '#d9ead3'], ['Meals', COLORS.lav], ['Plans', COLORS.yel], ['Packing', COLORS.blu],
-                ['Groceries', COLORS.pnk], ['Travel', COLORS.pch], ['Money', COLORS.mon]];
+  const tabs = [['Home', '#d9ead3'], ['Days', COLORS.lav], ['Packing', COLORS.blu],
+                ['Groceries', COLORS.pnk], ['Money', COLORS.mon]];
   ctx.font = `700 26px ${FONT}`;
   let x = 80;
   for (const [label, color] of tabs) {
@@ -71,7 +71,7 @@ function preview() {
   }
   ctx.fillStyle = COLORS.ink;
   ctx.font = `900 104px ${FONT}`;
-  ctx.fillText('Trip Planner', 80, 210);
+  ctx.fillText('Beach Week', 80, 210);
   ctx.fillStyle = COLORS.soft;
   ctx.font = `500 40px ${FONT}`;
   ctx.fillText('Meals, packing, plans and money', 80, 290);
