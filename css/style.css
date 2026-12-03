@@ -373,3 +373,8 @@ form.qexp button[type=submit]{background:var(--coral);color:var(--coralInk)}
 @media (max-width:700px){.undo{bottom:calc(84px + env(safe-area-inset-bottom))}}
 @media (prefers-color-scheme:dark){.undo{background:#e6eef0;color:#0f1a1e}}
 @media (prefers-reduced-motion:reduce){.undo{transition:none}}
+
+/* Packing sign-up buttons: "+ I'll bring it" (solid), "+ Me too" (outlined, join in),
+   and "✓ Bringing" (green, you're signed up; tap to stop). */
+.b.claim.join{background:transparent;color:var(--act);box-shadow:inset 0 0 0 2px var(--act)}
+.b.claim.on{background:color-mix(in srgb,var(--gets) 16%,var(--card));color:var(--gets);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--gets) 45%,transparent)}
