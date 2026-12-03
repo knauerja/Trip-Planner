@@ -210,7 +210,7 @@ function tonight(){
   const t=today(),days=tripDays(),last=days[days.length-1],hc=headcount(),needs=needsList();
   if(t===last){const out=S.settings?.houseInfo?.checkout;return sec('Today')+card(`<div class="t">Checkout day${out?': '+esc(out):''}</div><div class="m">Safe travels home.</div>`)}
   const r=dinnerOf(t),mine=me&&r.chef===me;
-  let h=sec('Tonight','#days','All days');
+  let h=sec('Tonight','#days','Full agenda');
   h+=card(`<div class="m">${mine?'You\'re cooking tonight':'Dinner'}</div><div class="big">${r.dinner?esc(r.dinner):'Not planned yet'}</div><div class="chips">${r.chef?chipOf(r.chef):'<span class="need">Needs makers</span>'}</div>${r.drink?`<div class="m">Drink: ${esc(r.drink)}</div>`:''}${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}${!r.chef&&me&&!readOnly?`<div class="bar" style="margin:8px 0 0"><button class="b small" data-act="makeit" data-d="${esc(t)}">We'll make it</button></div>`:''}`);
   const i=days.indexOf(t),tm=days[i+1];
   if(tm&&tm!==last){const r2=dinnerOf(tm);h+=`<p class="hint">Tomorrow: ${r2.dinner?esc(r2.dinner):'dinner not planned'}${r2.chef?' · '+esc(nameOf(r2.chef)):' · needs makers'}</p>`}
@@ -226,7 +226,7 @@ function todayPlans(){
   let inner=plans.map(x=>`<div class="iitem" style="grid-template-columns:72px minmax(0,1fr)"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}</div></div>`).join('');
   if(!plans.length)inner+='<div class="m blank">Nothing planned. <a href="#ideas">See ideas</a></div>';
   for(const line of [...comings,...goings])inner+=`<div class="m" style="margin-top:6px">${line}</div>`;
-  return sec('Today\'s plans','#days','All days')+card(inner);
+  return sec('Today\'s plans','#days','Full agenda')+card(inner);
 }
 
 /** During the trip: add to the grocery list right here, see where it went, or open the list. */
@@ -301,7 +301,7 @@ function daysTabs(){
   const nights=openNights().length,ideas=S.ideas.filter(x=>!x.day).length;
   const noTravel=households().filter(c=>!(S.travel.find(x=>x.id===c.id)||{}).arriveDate).length;
   const tab=(k,label,n,warn)=>`<button role="tab" aria-selected="${daysTab===k}" class="${daysTab===k?'on':''}" data-act="dtab" data-t="${k}">${label}${n?` <span class="cnt${warn?'':' n'}">${n}</span>`:''}</button>`;
-  return `<div class="ptabs pl" role="tablist" aria-label="Days">${tab('days','Days',nights,true)}${tab('ideas','Ideas',ideas)}${tab('travel','Travel',noTravel)}</div>`;
+  return `<div class="ptabs pl" role="tablist" aria-label="Agenda">${tab('days','Days',nights,true)}${tab('ideas','Ideas',ideas)}${tab('travel','Travel',noTravel)}</div>`;
 }
 
 function vDays(){
@@ -311,7 +311,7 @@ function vDays(){
   const days=tripDays(),hc=headcount(),nd=needsList();
   let sub='Who\'s arriving, what\'s planned, and who\'s making dinner.';
   if(hc.ad||hc.kd)sub+=` Dinner is for about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}${hc.known<households().length?` (${hc.known} of ${households().length} households have said)`:''}.`;
-  h+=band('Days','lav',sub);
+  h+=band('Agenda','lav',sub);
   if(nd.length)h+=`<div class="note"><b>Food needs:</b> ${nd.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`;
   if(!days.length)return h+'<p class="empty">Add your check-in and checkout dates in Trip setup to lay out the days.</p><a class="b" href="#setup">Set the dates</a>';
   for(const ds of days)h+=dayCard(ds,ds===days[days.length-1]);
@@ -770,7 +770,7 @@ function render(){
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
   const tab=['balances','house','expenses','payments'].includes(view)?'money':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
-  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days] .tl').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
+  {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days] .tl').innerHTML='Agenda'+(open?` <span class="cnt">${open}</span>`:'')}
   {const n=unclaimedPacking();$('#tabs a[data-v=packing] .tl').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
   const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMine)();
@@ -915,7 +915,7 @@ document.addEventListener('submit',async ev=>{
 // Links inside the app are plain  #meals  and get the trip added back here.
 const VIEWS=['mine','days','packing','groceries','balances','house','expenses','setup'];
 // Older addresses still work: Dinners, Plans and Travel are now parts of Days.
-const ALIAS={payments:'balances',week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
+const ALIAS={payments:'balances',agenda:'days',week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
 const DAYS_TAB={ideas:'ideas',travel:'travel',arrivals:'travel'};
 const M3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(s,e){const a=pd(s),b=pd(e);if(!a||!b)return'';return M3[a.getMonth()]+' '+a.getDate()+'–'+(a.getMonth()===b.getMonth()?'':M3[b.getMonth()]+' ')+b.getDate()}

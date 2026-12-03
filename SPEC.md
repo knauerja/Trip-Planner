@@ -24,7 +24,7 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - Export a trip to CSV or JSON for backup.
 
 ## Screens (tabs, in order)
-Home, Days, Packing, Groceries, Money, with Trip setup behind a button at the top. On phones the tabs sit in a bar at the bottom of the screen. The tabs never change; Home is where the app puts what matters right now. The Days tab shows a count of nights that need makers, and the Packing tab a count of items nobody's bringing.
+Home, Agenda, Packing, Groceries, Money, with Trip setup behind a button at the top. On phones the tabs sit in a bar at the bottom of the screen. The tabs never change; Home is where the app puts what matters right now. The Agenda tab shows a count of nights that need makers, and the Packing tab a count of items nobody's bringing.
 (An earlier version showed only Packing before the trip and only Groceries during it, with a switch inside each list. It was dropped because the extra switch made both pages feel cluttered.)
 
 ### 1. Home (the default screen)
@@ -38,11 +38,11 @@ Changes with the trip's dates, so the most useful things are on top at each stag
 - **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
 - **"Paid for something?" (every phase):** what, amount, Add. Paid by this household, split evenly across all households, with a confirmation ("Added Kayak rental, $120.00, split evenly"). "More options" opens the full expense form.
 
-### 2. Days
-One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Days opens at today's card, marked "Today," with earlier days dimmed.
+### 2. Agenda (called "Days" before)
+Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Agenda opens at today's card, marked "Today," with earlier days dimmed.
 - **Each day:** who's getting in or heading home that day ("Getting in around 4:00 PM: Zac & Kara"), the timed plans (each can be taken off the day, back to Ideas), "+ Add a plan," and dinner.
 - **Dinner** (every night but the last): makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers" and have a "We'll make it" button. "Edit" changes all three. The last day shows checkout and the checkout time instead.
-- Header line with total headcount and a food-needs note. The Days tab shows a count of nights that need makers.
+- Header line with total headcount and a food-needs note. The Agenda tab shows a count of nights that need makers.
 - **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others vote it up with an up-arrow button (one vote per household; tap again to take it back). Sorted by votes, with the suggestion form below the list. "Add to a day" picks a day and optional time.
 - **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
 
