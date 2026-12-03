@@ -238,18 +238,18 @@ form.add.packadd select{padding-right:6px;text-overflow:ellipsis}
 /* ---------- Header: sea, a wave at the bottom edge, and a soft sun ---------- */
 /* The banner is a sunrise over the ocean: a warm glow on the horizon, the sun half risen,
    its reflection on the water, and a line of foam where the water meets the sand. No motion. */
-.top{position:relative;border:0;color:var(--headInk);padding:22px max(5vw,16px) 46px;--dawn:#ffb98f;--horizon:46px;
+.top{position:relative;border:0;color:var(--headInk);padding:22px max(5vw,16px) 46px;--dawn:#ff9060;--horizon:46px;
   background:
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' preserveAspectRatio='none'><path d='M0 14 C30 8 60 20 90 14 S150 8 180 14 S240 20 270 14 S330 8 360 14' transform='translate(0 -3)' fill='none' stroke='white' stroke-opacity='.85' stroke-width='3' vector-effect='non-scaling-stroke'/><path d='M0 14 C30 8 60 20 90 14 S150 8 180 14 S240 20 270 14 S330 8 360 14' transform='translate(0 -9)' fill='none' stroke='white' stroke-opacity='.35' stroke-width='2' vector-effect='non-scaling-stroke'/></svg>") left 0 bottom -2px/100% 32px no-repeat,
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 20' preserveAspectRatio='none'><g stroke='%23ffe08a' stroke-linecap='round'><path d='M14 3 H46' stroke-width='3' stroke-opacity='.8'/><path d='M20 10 H40' stroke-width='2.5' stroke-opacity='.55'/><path d='M25 16 H35' stroke-width='2' stroke-opacity='.35'/></g></svg>") right 18px bottom 22px/60px 20px no-repeat,
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 20' preserveAspectRatio='none'><path d='M0 10 Q15 5 30 10 T60 10 V20 H0Z' fill='white' fill-opacity='.08'/></svg>") left 0 bottom 20px/80px 14px repeat-x,
     linear-gradient(var(--sea3),var(--sea2)) left 0 bottom 0/100% var(--horizon) no-repeat,
     var(--sunrise),
-    radial-gradient(ellipse 190px 80px at calc(100% - 48px) calc(100% - var(--horizon)),var(--dawn),#ffb98f00 75%) 0 0/100% 100% no-repeat,
+    radial-gradient(ellipse 240px 105px at calc(100% - 48px) calc(100% - var(--horizon)),var(--dawn),#ff906000 80%) 0 0/100% 100% no-repeat,
     linear-gradient(160deg,var(--sea1) 0%,var(--sea2) 100%)}
 /* The sun: a circle whose box ends at the horizon, so only the top half shows. */
 .top{--sunrise:radial-gradient(circle at 50% 100%,var(--sun) 0 26px,#0000 27px) right 18px bottom var(--horizon)/60px 28px no-repeat}
-@media (prefers-color-scheme:dark){.top{--dawn:#b86d4f99}}
+@media (prefers-color-scheme:dark){.top{--dawn:#d0744fc4}}
 .top::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:32px;background:var(--bg);
   -webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' preserveAspectRatio='none'><path d='M0 14 C30 8 60 20 90 14 S150 8 180 14 S240 20 270 14 S330 8 360 14 V30 H0Z'/></svg>") 0 0/100% 100% no-repeat;
           mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' preserveAspectRatio='none'><path d='M0 14 C30 8 60 20 90 14 S150 8 180 14 S240 20 270 14 S330 8 360 14 V30 H0Z'/></svg>") 0 0/100% 100% no-repeat}
