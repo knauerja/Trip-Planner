@@ -118,7 +118,7 @@ function linkify(text){
 }
 function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">House info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
   const add=(k,v,copy,links)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd${links?' class="notes"':''}>${links?linkify(v):esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
-  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code,true);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes,false,true);
+  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes,false,true);
   return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No house info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
 /* ---------- Home: changes with the calendar ----------
    Before the trip: "Getting ready"  (countdown, your to-dos, what the group still needs)
@@ -229,8 +229,9 @@ function packedLine(){
 function houseQuick(){
   if(readOnly&&pinState!=='none')return '';
   const hi=S.settings?.houseInfo||{},rows=[];
-  const add=(k,v)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button></dd>`)};
-  add('Door code',hi.code);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw);
+  // The door code is typed on a keypad, so it gets no Copy button.
+  const add=(k,v,copy=true)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
+  add('Door code',hi.code,false);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw);
   return rows.length?card(`<dl class="kv">${rows.join('')}</dl><a href="#houseinfo" data-act="jumphouse" style="display:inline-block;margin-top:6px">All house info</a>`):'';
 }
 
