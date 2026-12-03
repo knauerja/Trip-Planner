@@ -218,9 +218,10 @@ function todayPlans(){
 let homeGroAdded='';  // the last item added from Home, for the "Added Limes to Produce" line
 function shopAndSpend(){
   const left=S.items.filter(x=>x.kind==='grocery'&&!x.got).length;
-  const add=readOnly?'':`<form class="add homegro" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input name="item" aria-label="Add to the grocery list" placeholder="Add to the grocery list" maxlength="80" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
+  const add=readOnly||activeRun()?'':`<form class="add homegro" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input name="item" aria-label="Add to the grocery list" placeholder="Add to the grocery list" maxlength="80" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
   const added=homeGroAdded?`<div class="m" style="margin-top:6px">Added ${esc(homeGroAdded)} to ${esc(sectionLabel(sectionOf({item:homeGroAdded})))}.</div>`:'';
-  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div>${add}${added}<div class="bar" style="margin:10px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
+  const addedLine=activeRun()?'':added;
+  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div>${add}${addedLine}${runStarter()}<div class="bar" style="margin:10px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
 }
 
 /** After the trip: what's left to do once everyone's square. */
@@ -241,7 +242,7 @@ function houseSection(){
 
 function vMine(){
   const phase=tripPhase(),known=me&&households().some(c=>c.id===me);
-  let h=banner()+homeHeader(known?phase:phase);
+  let h=banner()+homeHeader(known?phase:phase)+runBanner('home');
   if(!known)h+=householdPicker();
   if(phase==='before'){
     if(known)h+=yourTodos();
@@ -403,6 +404,70 @@ document.addEventListener('click',ev=>{
 document.addEventListener('submit',ev=>{if(ev.target.classList.contains('homegro'))homeGroAdded=ev.target.querySelector('[name=item]').value.trim()},true);
 // Remember the category picked for new items.
 document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});
+/* ---------- Store runs: "I'm heading to the store" ----------
+   One household at a time can be "at the store." Saved in the trip settings as
+     storeRun: { by: household id, store: 'Harris Teeter', startedAt: ms, until: ms }
+   Everyone else sees it at the top of Home and Groceries, with a box to add things; the
+   shopper sees anything added since they left marked "New." A run ends when the shopper
+   taps Done, or by itself after 2 hours. */
+const RUN_MS=2*60*60*1000;
+let runForm=false;  // the "Which store?" box is open
+function activeRun(){
+  const r=S.settings?.storeRun;
+  return r&&r.by&&Date.now()<(Number(r.until)||0)&&households().some(c=>c.id===r.by)?r:null;
+}
+const isNewSinceRun=(x,r)=>r&&r.by===me&&!x.got&&(Number(x.createdAt)||0)>(Number(r.startedAt)||0);
+const minutesAgo=ms=>{const m=Math.max(0,Math.round((Date.now()-ms)/60000));return m<1?'just now':m===1?'1 minute ago':m<60?`${m} minutes ago`:'over an hour ago'};
+
+/** The "Which store?" box, or the button that opens it. */
+function runStarter(){
+  if(readOnly)return '';
+  const r=activeRun();
+  if(r)return '';
+  if(runForm)return `<form class="add runf" style="grid-template-columns:minmax(0,1fr) auto auto;margin:8px 0 0"><input id="runStore" aria-label="Which store? (optional)" placeholder="Which store? (optional)" maxlength="40" value="${esc(S.settings?.lastStore||'')}"><button class="b small" type="submit">Go</button><button type="button" class="b ghost small" data-act="runcancel">Cancel</button></form>`;
+  return `<button class="b ghost small runbtn" data-act="runstart">${CART_ICON}I'm heading to the store</button>`;
+}
+const CART_ICON='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5h2.2l2.3 10.5h10l2.2-7.5H6.4"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></svg>';
+
+/** The strip shown while someone is at the store. where: 'home' or 'groceries'. */
+function runBanner(where){
+  const r=activeRun();if(!r)return '';
+  const at=r.store?` at ${esc(r.store)}`:' at the store';
+  if(r.by===me){
+    const fresh=S.items.filter(x=>x.kind==='grocery'&&isNewSinceRun(x,r)).length;
+    const got=S.items.filter(x=>x.kind==='grocery'&&x.got).length;
+    return `<div class="mcard run">${CART_ICON}<div class="t">You're shopping${at}</div><div class="m">${fresh?`<b>${fresh} new ${plural(fresh,'item')}</b> added since you left, marked New.`:'Anything people add shows up here, marked New.'}</div><div class="bar" style="margin:8px 0 0">${where==='home'?'<a class="b small" href="#groceries">Open the list</a>':''}${got&&!readOnly?`<button class="b small" data-act="runend" data-clear="1">Done, clear the ${got} I got</button>`:''}<button class="b ghost small" data-act="runend" data-clear="0">Done shopping</button></div></div>`;
+  }
+  const add=readOnly||where!=='home'?'':`<form class="add homegro" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input name="item" aria-label="Add something for them to get" placeholder="Add something for them to get" maxlength="80" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
+  const added=where==='home'&&homeGroAdded?`<div class="m" style="margin-top:6px">Added ${esc(homeGroAdded)}. They'll see it on their list.</div>`:'';
+  return `<div class="mcard run">${CART_ICON}<div class="t">${esc(nameOf(r.by))} ${/&| and /.test(nameOf(r.by))?'are':'is'}${at}</div><div class="m">Started ${minutesAgo(Number(r.startedAt))}. ${where==='home'?'Need anything?':'Anything you add shows up on their list.'}</div>${add}${added}</div>`;
+}
+
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='runstart'){
+    if(!me||!households().some(c=>c.id===me)){alertNote('Pick your household first (on Home), so everyone knows who\'s shopping.');return}
+    if(activeRun()){render();return}
+    runForm=true;render();$('#runStore')?.focus();
+  }
+  else if(a==='runcancel'){runForm=false;render()}
+  else if(a==='runend'){
+    const r=activeRun();if(!r||r.by!==me)return;
+    b.disabled=true;
+    if(b.dataset.clear==='1')for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got))await store.del('items',x.id);
+    await saveSettings({...S.settings,storeRun:null});
+  }
+});
+// While a run is on, refresh once a minute so "started N minutes ago" and the 2-hour cutoff stay current.
+setInterval(()=>{if(trip&&S.settings?.storeRun)soft()},60000);
+document.addEventListener('submit',async ev=>{
+  if(!ev.target.classList.contains('runf'))return;
+  if(activeRun()){runForm=false;render();return}  // someone else just started one
+  const storeName=$('#runStore').value.trim(),now=Date.now();
+  runForm=false;
+  await saveSettings({...S.settings,storeRun:{by:me,store:storeName,startedAt:now,until:now+RUN_MS},lastStore:storeName||S.settings?.lastStore||''});
+});
+
 /* ---------- Grocery sections ----------
    Items are shown under store sections (Produce, Dairy & eggs, ...) so the list follows the
    store. Each item's section comes from, in order:
@@ -420,11 +485,12 @@ function sectionOf(x){
 function groRow(x){
   if(editGro===x.id&&!readOnly){const sec=sectionOf(x);
     return `<form class="box groedit" data-id="${esc(x.id)}" style="margin:6px 0"><label>Item<input id="geName" value="${esc(x.item)}" maxlength="80" required></label><label>Section<select id="geSec">${SECTIONS.map(([k,l])=>`<option value="${k}" ${k===sec?'selected':''}>${esc(l)}</option>`).join('')}</select></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelgro">Cancel</button><button type="button" class="b danger small" data-act="del" data-col="items" data-id="${esc(x.id)}">Remove</button></div></form>`}
-  return `<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}</span></label><div class="a">${readOnly?'':`<button class="b ghost small" data-act="editgro" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.item)}">Edit</button>`}</div></div>`;
+  return `<div class="row" style="padding:0"><label class="chk${x.got?' got':''}" style="border:0"><input type="checkbox" data-act="got" data-id="${esc(x.id)}" ${x.got?'checked':''} ${readOnly?'disabled':''} aria-label="Got it: ${esc(x.item)}"><span>${esc(x.item)}${isNewSinceRun(x,activeRun())?' <b class="newtag">New</b>':''}</span></label><div class="a">${readOnly?'':`<button class="b ghost small" data-act="editgro" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.item)}">Edit</button>`}</div></div>`;
 }
 function vGroceries(){
   let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got),cart=list.filter(x=>x.got);
   h+=band('Grocery list','pnk',list.length?`${left.length} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
+  h+=runBanner('groceries')+runStarter();
   if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New grocery item" placeholder="Add a grocery item" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
   for(const[key,label] of SECTIONS){const items=left.filter(x=>sectionOf(x)===key);if(items.length)h+=`<div class="grp">${esc(label)}</div>`+items.map(groRow).join('')}
   if(cart.length){h+='<div class="grp">In the cart</div>'+cart.map(groRow).join('');if(!readOnly)h+='<div class="bar"><button class="b ghost small" data-act="cleargot">Clear checked items</button></div>'}
@@ -640,9 +706,9 @@ const store={
 };
 function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else just removed that, so your change wasn\'t saved.':String(e&&e.code).startsWith('pin_')?'That didn\'t save: this trip has an edit PIN, and this device doesn\'t have the current one.':'That didn\'t save. Try again in a moment.')}
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
-const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||runForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -774,7 +840,7 @@ function route(){
   if(ALIAS[v]==='days'||v==='days')daysTab=DAYS_TAB[v]||'days';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';runForm=false;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();

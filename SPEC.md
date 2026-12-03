@@ -64,6 +64,10 @@ A running list of what to buy, for a big grocery run or a quick stop. No claims 
 - **Edit** on each row renames the item, moves it to another section, or removes it. Tapping the row itself checks it off, so a mis-tap at the store never opens the editor.
 - **The trip learns:** moving an item remembers its name and section for the whole trip, so the next item with that name goes there too. "Start a new trip from this one" keeps what was learned.
 - Checked items move to "In the cart" at the bottom, then "Clear checked items."
+- **Store runs:** "I'm heading to the store" (on Groceries, and on Home's grocery card during the trip) asks "Which store?" (optional, remembers the last one) and starts a run. One run at a time.
+  - Everyone else sees "Banaz & John are at Harris Teeter · Started 10 minutes ago" at the top of Home (in every phase, with an "Add something for them to get" box) and of Groceries.
+  - The shopper sees "You're shopping at Harris Teeter," items added since they started marked **New** with a count, and "Done shopping" or "Done, clear the N I got."
+  - A run ends when the shopper taps Done, or by itself after 2 hours. Stored in the trip settings: who, store, start and end time, plus the last store used.
 
 ### 5. Money
 Sub-tabs: Who owes who, House, Expenses, Payments.

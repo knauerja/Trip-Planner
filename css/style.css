@@ -322,7 +322,7 @@ button.danger{background:var(--coralSoft);color:var(--pays)}
   .tabs a svg{width:24px;height:24px;padding:3px 13px;box-sizing:content-box;border-radius:999px}
   .tabs a.on{background:none;color:var(--act)}
   .tabs a.on svg{background:var(--actSoft)}
-  .tabs .cnt{transform:translate(16px,-18px)}
+  .tabs .cnt{top:2px;left:calc(50% + 6px);transform:none}
 }
 
 /* ---------- Pop-up questions ---------- */
@@ -330,3 +330,10 @@ button.danger{background:var(--coralSoft);color:var(--pays)}
 @media(min-width:640px){.q{border-radius:24px}}
 .q .pick button{background:var(--bg);border-color:var(--line)}
 .q .pick button.on{background:var(--act);color:var(--actInk)}
+/* Store runs */
+.mcard.run{background:var(--actSoft);position:relative;padding-left:52px}
+.mcard.run>.ic{position:absolute;left:16px;top:15px}
+.ic{width:22px;height:22px;fill:none;stroke:var(--act);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.runbtn{gap:8px;margin-top:10px}
+.runbtn .ic{width:20px;height:20px}
+.newtag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--coral);color:var(--coralInk);font:700 11px/18px var(--fb);vertical-align:middle}
