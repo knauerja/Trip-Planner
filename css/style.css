@@ -337,3 +337,6 @@ button.danger{background:var(--coralSoft);color:var(--pays)}
 .runbtn{gap:8px;margin-top:10px}
 .runbtn .ic{width:20px;height:20px}
 .newtag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--coral);color:var(--coralInk);font:700 11px/18px var(--fb);vertical-align:middle}
+/* Quick expense: what, amount and Add on one row */
+form.qexp{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;margin:8px 0 0}
+form.qexp button[type=submit]{background:var(--coral);color:var(--coralInk)}

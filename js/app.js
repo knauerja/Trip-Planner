@@ -221,7 +221,7 @@ function shopAndSpend(){
   const add=readOnly||activeRun()?'':`<form class="add homegro" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input name="item" aria-label="Add to the grocery list" placeholder="Add to the grocery list" maxlength="80" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
   const added=homeGroAdded?`<div class="m" style="margin-top:6px">Added ${esc(homeGroAdded)} to ${esc(sectionLabel(sectionOf({item:homeGroAdded})))}.</div>`:'';
   const addedLine=activeRun()?'':added;
-  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div>${add}${addedLine}${runStarter()}<div class="bar" style="margin:10px 0 0"><a class="b small" href="#groceries">Grocery list</a>${readOnly?'':'<button class="b ghost small" data-act="quickexp">+ Add an expense</button>'}</div>`);
+  return card(`<div class="t">${left?`${left} ${plural(left,'thing')} on the grocery list`:'The grocery list is empty'}</div>${add}${addedLine}${runStarter()}<div class="bar" style="margin:10px 0 0"><a class="b small" href="#groceries">Grocery list</a></div>`);
 }
 
 /** After the trip: what's left to do once everyone's square. */
@@ -242,19 +242,19 @@ function houseSection(){
 
 function vMine(){
   const phase=tripPhase(),known=me&&households().some(c=>c.id===me);
-  let h=banner()+homeHeader(known?phase:phase)+runBanner('home');
+  let h=banner()+homeHeader(known?phase:phase)+runBanner('home')+receiptCard();
   if(!known)h+=householdPicker();
   if(phase==='before'){
     if(known)h+=yourTodos();
-    h+=groupNeeds()+musicSection('before');
+    h+=groupNeeds()+quickExpense()+musicSection('before');
     if(known)h+=yourPlans()+crewSection();
     h+=houseSection();
   }else if(phase==='during'){
-    h+=houseQuick()+tonight()+todayPlans()+shopAndSpend()+musicSection('during');
+    h+=houseQuick()+tonight()+todayPlans()+shopAndSpend()+quickExpense()+musicSection('during');
     if(known){const m=moneyCards(false);if(m)h+=sec('Money','#balances','All money')+m;h+=crewSection()}
     h+=houseSection();
   }else{
-    if(known)h+=sec('Money','#balances','Who owes who')+moneyCards(true)+crewSection();
+    if(known)h+=sec('Money','#balances','Settle up')+moneyCards(true)+quickExpense()+crewSection();
     else h+=card('<div class="m">Pick your household above to see what you owe or are owed.</div>');
     h+=musicSection('after')+afterLinks();
   }
@@ -404,6 +404,52 @@ document.addEventListener('click',ev=>{
 document.addEventListener('submit',ev=>{if(ev.target.classList.contains('homegro'))homeGroAdded=ev.target.querySelector('[name=item]').value.trim()},true);
 // Remember the category picked for new items.
 document.addEventListener('change',ev=>{if(ev.target.id==='packCat'){packTab=ev.target.value;try{localStorage.setItem('packTab',packTab)}catch(e){}}});
+/* ---------- Quick expenses ----------
+   Home's "Paid for something?" card: what, amount, Add. Paid by this household, split evenly
+   across every household. "More options" opens the full form (custom splits, other payer, date).
+   After a store run, the shopper is offered the same thing with "Groceries · <store>" filled in. */
+let homeExpAdded='';   // "Added Kayaks, $120.00, split evenly." shown under the form
+let runReceipt=null;   // { store } after the shopper taps Done, until they add it or say no thanks
+let receiptMsg='';
+const evenShares=()=>Object.fromEntries(households().map(c=>[c.id,1]));
+const knowMe=()=>!!me&&households().some(c=>c.id===me);
+
+function quickExpense(){
+  if(readOnly||!knowMe())return '';
+  const n=households().length;
+  return sec('Paid for something?')+card(`<div class="m">Paid by ${esc(nameOf(me))}, split evenly across all ${n} ${plural(n,'household')}.</div>
+    <form class="qexp"><input name="what" aria-label="What was it?" placeholder="What was it?" maxlength="80" required><input name="amt" inputmode="decimal" aria-label="Amount" placeholder="$0.00" required><button class="b small" type="submit">Add</button></form>
+    ${homeExpAdded?`<div class="m" style="margin-top:6px">${esc(homeExpAdded)}</div>`:''}
+    <div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="quickexp">More options</button><a class="b ghost small" href="#balances">Settle up</a></div>`);
+}
+
+/** After a store run: "Add this run as an expense?" */
+function receiptCard(){
+  if(receiptMsg)return card(`<div class="t pos">${esc(receiptMsg)}</div>`);
+  if(!runReceipt||readOnly||!knowMe())return '';
+  const item='Groceries'+(runReceipt.store?' · '+runReceipt.store:'');
+  return `<div class="mcard run">${CART_ICON}<div class="t">Add this run as an expense?</div><div class="m">Paid by ${esc(nameOf(me))}, split evenly. Type the total from the receipt.</div>
+    <form class="qexp rexp"><input name="what" aria-label="What was it?" value="${esc(item)}" maxlength="80" required><input name="amt" inputmode="decimal" aria-label="Total" placeholder="$0.00" required><button class="b small" type="submit">Add</button></form>
+    <div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="receiptno">No thanks</button></div></div>`;
+}
+
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;if(!f.classList.contains('qexp'))return;
+  const what=f.querySelector('[name=what]').value.trim(),amtBox=f.querySelector('[name=amt]'),amt=parseAmt(amtBox.value);
+  if(!what)return;
+  if(!amt)return amtCheck(amtBox,'45.00');
+  if(!knowMe())return alertNote('Pick your household first (on Home), so the app knows who paid.');
+  const receipt=f.classList.contains('rexp');
+  await store.put('expenses',newId(),{item:what,amount:amt,paidBy:me,date:today(),shares:evenShares(),createdAt:Date.now()});
+  const msg=`Added ${what}, ${money(amt)}, split evenly.`;
+  if(receipt){runReceipt=null;receiptMsg=msg}else homeExpAdded=msg;
+  render();
+});
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='receiptno'){runReceipt=null;render()}
+});
+
 /* ---------- Store runs: "I'm heading to the store" ----------
    One household at a time can be "at the store." Saved in the trip settings as
      storeRun: { by: household id, store: 'Harris Teeter', startedAt: ms, until: ms }
@@ -455,6 +501,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='runend'){
     const r=activeRun();if(!r||r.by!==me)return;
     b.disabled=true;
+    runReceipt={store:r.store||''};receiptMsg='';
     if(b.dataset.clear==='1')for(const x of S.items.filter(x=>x.kind==='grocery'&&x.got))await store.del('items',x.id);
     await saveSettings({...S.settings,storeRun:null});
   }
@@ -491,7 +538,7 @@ function groRow(x){
 function vGroceries(){
   let h=banner();const list=S.items.filter(x=>x.kind==='grocery').sort(byCreated),left=list.filter(x=>!x.got),cart=list.filter(x=>x.got);
   h+=band('Grocery list','pnk',list.length?`${left.length} of ${list.length} left to grab`:'A running list of what to buy, for the big morning run or a quick stop. Check things off at the store.');
-  h+=runBanner('groceries')+runStarter();
+  h+=runBanner('groceries')+receiptCard()+runStarter();
   if(!readOnly)h+=`<form class="add" data-kind="grocery" style="grid-template-columns:minmax(0,1fr) auto"><input name="item" aria-label="New grocery item" placeholder="Add a grocery item" required><input type="hidden" name="group" value=""><button class="b small" type="submit">Add</button></form>`;
   for(const[key,label] of SECTIONS){const items=left.filter(x=>sectionOf(x)===key);if(items.length)h+=`<div class="grp">${esc(label)}</div>`+items.map(groRow).join('')}
   if(cart.length){h+='<div class="grp">In the cart</div>'+cart.map(groRow).join('');if(!readOnly)h+='<div class="bar"><button class="b ghost small" data-act="cleargot">Clear checked items</button></div>'}
@@ -540,13 +587,13 @@ function travelList(){
 }
 
 /* ---------- Money ---------- */
-const moneyNav=()=>`<nav class="moneynav" aria-label="Money"><a href="#balances" class="${view==='balances'?'on':''}">Who owes who</a><a href="#house" class="${view==='house'?'on':''}">House</a><a href="#expenses" class="${view==='expenses'?'on':''}">Expenses</a><a href="#payments" class="${view==='payments'?'on':''}">Payments</a></nav>`;
+const moneyNav=()=>`<nav class="moneynav" aria-label="Money"><a href="#balances" class="${view==='balances'?'on':''}">Settle up</a><a href="#expenses" class="${view==='expenses'?'on':''}">Expenses</a><a href="#house" class="${view==='house'?'on':''}">House</a></nav>`;
 function vBalances(){
   const k=calcEx(),cs=households();let h=banner()+moneyNav();
   if(!cs.length)return h+'<a class="b" href="#setup">Add households</a>';
   const list=method==='purchase'?k.pairs:k.fewest;
   if(k.unsplit)h+=`<div class="note warn">${k.unsplit} expense${k.unsplit>1?'s have':' has'} no shares or no payer, so ${k.unsplit>1?'they\'re':'it\'s'} left out. Fix it under Expenses.</div>`;
-  h+=band('Who pays who','mon','Everything except the house, which has its own payment plan.');
+  h+=band('Settle up','mon','Who pays whom for everything except the house, which has its own payment plan.');
   const HC=houseCalc();if(HC){const left=HC.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);if(left>0.005)h+=`<div class="note">House: ${money(left)} still owed to ${esc(nameOf(HC.host))}. <a href="#house">See the payment plan</a></div>`}
   h+=`<div class="seg" role="group" aria-label="How to settle"><button data-act="method" data-m="purchase" class="${method==='purchase'?'on':''}">Match purchases</button><button data-act="method" data-m="fewest" class="${method==='fewest'?'on':''}">Fewest payments</button></div>`;
   h+=`<p class="sub">${method==='purchase'?'Each payment goes to the household that bought the thing.':'Same totals, fewest Venmos. Payments may go to someone other than the buyer.'}</p>`;
@@ -555,8 +602,25 @@ function vBalances(){
   h+=band('Each household','mon',`Trip spending so far, not counting the house: ${money(k.total)}`)+'<div class="cards">';
   for(const c of cs){const b=k.bal[c.id];
     h+=`<div class="card" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}</h3><div class="bal ${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Gets back '+money(b):b<-0.005?'Pays '+money(-b):'Even'}</div><dl><dt>Paid for the group</dt><dd>${money(k.paid[c.id])}</dd><dt>Their share</dt><dd>${money(k.share[c.id])}</dd><dt>Sent to others</dt><dd>${money(k.sent[c.id])}</dd><dt>Received</dt><dd>${money(k.recv[c.id])}</dd></dl></div>`}
-  return h+'</div>';
+  return h+'</div>'+paymentHistory();
 }
+/** Bottom of Settle up: money households have sent each other, and a way to record one. */
+let payForm=false;
+function paymentHistory(){
+  const cs=households();if(cs.length<2)return '';
+  let h=sec('History')+'<p class="sub" style="margin-top:0">Payments between households, like a Venmo to pay someone back. "Mark as paid" adds them here. They don\'t count toward trip spending.</p>';
+  if(!readOnly)h+=payForm?`<form class="box" id="pf"><h3>Record a payment</h3><div class="two"><label>From<select id="pFrom">${optsHouseholds(me||cs[0].id)}</select></label><label>To<select id="pTo">${optsHouseholds(cs.find(c=>c.id!==(me||cs[0].id))?.id)}</select></label><label>Amount ($)<input id="pAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="pDate" type="date" value="${today()}"></label></div><label>Note <span class="hint">optional</span><input id="pNote"></label><div class="bar" style="margin:0"><button class="b" type="submit">Record payment</button><button type="button" class="b ghost" data-act="payformoff">Cancel</button></div></form>`
+    :'<div class="bar"><button class="b ghost small" data-act="payformon">+ Record a payment</button></div>';
+  const list=[...S.payments].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
+  if(!list.length)return h+'<p class="empty">No payments yet.</p>';
+  for(const p of list)h+=`<div class="row"><div><div class="t">${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</div><div class="m">${fmtDate(p.date)}${p.house?' · house':''}${p.note?' · '+esc(p.note):''}</div></div><div class="a">${money(Number(p.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b danger small" data-act="del" data-col="payments" data-id="${esc(p.id)}">Delete</button></div>`}</div>`;
+  return h;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='payformon'){payForm=true;render();$('#pAmt')?.focus()}
+  else if(b.dataset.act==='payformoff'){payForm=false;render()}
+});
 let planEdit=false;
 function houseCalc(){
   const e=houseExp();if(!e)return null;
@@ -566,7 +630,7 @@ function houseCalc(){
 function vHouse(){
   let h=banner()+moneyNav()+band('House','mon','The rental, the payment plan, and who has paid back whoever booked it.');
   const H=houseCalc();
-  if(!H)return h+`<p class="sub">Add the rental once here. Paybacks to whoever booked it are tracked on this screen, separate from Who owes who.</p>${readOnly?'':'<button class="b" data-act="newhouse">Add the rental</button>'}`;
+  if(!H)return h+`<p class="sub">Add the rental once here. Paybacks to whoever booked it are tracked on this screen, separate from Settle up.</p>${readOnly?'':'<button class="b" data-act="newhouse">Add the rental</button>'}`;
   const{e,host,parts,dates,names,rows,next}=H,t=today();
   const owedAll=rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);
   h+=`<p class="sub"><b>${esc(e.item)}</b>: ${money(Number(e.amount)||0)}, booked by ${esc(nameOf(host))}${parts>1?`, paid back in ${parts} payments`:''}.</p>`;
@@ -615,15 +679,6 @@ function vExpenses(){
     const who=inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>';
     h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">House</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
   return h+`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`;
-}
-function vPayments(){
-  let h=banner()+moneyNav()+band('Payments','mon','Money one household sent another, like a Venmo to pay someone back. These don\'t count toward the trip total.');
-  const cs=households();if(cs.length<2)return h+'<p class="empty">Add at least two households first.</p>';
-  if(!readOnly)h+=`<form class="box" id="pf"><div class="two"><label>From<select id="pFrom">${optsHouseholds(me||cs[0].id)}</select></label><label>To<select id="pTo">${optsHouseholds(cs.find(c=>c.id!==(me||cs[0].id))?.id)}</select></label><label>Amount ($)<input id="pAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="pDate" type="date" value="${today()}"></label></div><label>Note <span class="hint">optional</span><input id="pNote"></label><div class="bar" style="margin:0"><button class="b" type="submit">Record payment</button></div></form>`;
-  const list=[...S.payments].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
-  if(!list.length)return h+'<p class="empty">No payments recorded yet.</p>';
-  for(const p of list)h+=`<div class="row"><div><div class="t">${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</div><div class="m">${fmtDate(p.date)}${p.house?' · house':''}${p.note?' · '+esc(p.note):''}</div></div><div class="a">${money(Number(p.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b danger small" data-act="del" data-col="payments" data-id="${esc(p.id)}">Delete</button></div>`}</div>`;
-  return h;
 }
 
 /* ---------- Setup ---------- */
@@ -695,7 +750,7 @@ function render(){
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
   {const open=tripDays().slice(0,-1).filter(d=>!(S.dinners.find(x=>x.id===d)||{}).chef).length;$('#tabs a[data-v=days] .tl').innerHTML='Days'+(open?` <span class="cnt">${open}</span>`:'')}
   {const n=unclaimedPacking();$('#tabs a[data-v=packing] .tl').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
-  const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,payments:vPayments,setup:vSetup};
+  const V={mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMine)();
   scrollToToday();
   if(!Q&&S.ready&&!S.stale)setTimeout(maybeQuestionnaire,0);
@@ -709,7 +764,7 @@ function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else jus
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
 const saveSettings=s=>store.put('settings','settings',{name:s.name||'',place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||runForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -787,7 +842,7 @@ document.addEventListener('submit',async ev=>{
     draft=null;editing=null;await store.put('expenses',id,data);if(goHouse)location.hash='#house'}
   else if(f.id==='pf'){const from=$('#pFrom').value,to=$('#pTo').value,amt=parseAmt($('#pAmt').value);
     if(from===to)return alertNote('Pick two different households.');if(!amt)return amtCheck($('#pAmt'),'109.00');
-    await store.put('payments',newId(),{from,to,amount:amt,date:$('#pDate').value||today(),note:$('#pNote').value.trim(),createdAt:Date.now()})}
+    payForm=false;await store.put('payments',newId(),{from,to,amount:amt,date:$('#pDate').value||today(),note:$('#pNote').value.trim(),createdAt:Date.now()});render()}
   else if(f.id==='hpf'){const e=houseExp(),amt=parseAmt($('#hAmt').value);if(!e)return;if(!amt)return amtCheck($('#hAmt'),'1200.00');
     await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:'House',house:true,createdAt:Date.now()})}
   else if(f.id==='tf'){
@@ -811,9 +866,9 @@ document.addEventListener('submit',async ev=>{
 // Addresses look like  #<trip secret>/<screen>,  for example  #8fK2…/meals.
 // The secret sits after the #, so browsers never send it to the web host.
 // Links inside the app are plain  #meals  and get the trip added back here.
-const VIEWS=['mine','days','packing','groceries','balances','house','expenses','payments','setup'];
+const VIEWS=['mine','days','packing','groceries','balances','house','expenses','setup'];
 // Older addresses still work: Dinners, Plans and Travel are now parts of Days.
-const ALIAS={week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
+const ALIAS={payments:'balances',week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
 const DAYS_TAB={ideas:'ideas',travel:'travel',arrivals:'travel'};
 const M3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtRange(s,e){const a=pd(s),b=pd(e);if(!a||!b)return'';return M3[a.getMonth()]+' '+a.getDate()+'–'+(a.getMonth()===b.getMonth()?'':M3[b.getMonth()]+' ')+b.getDate()}
@@ -839,9 +894,10 @@ function route(){
   if(!secret&&trip&&VIEWS.includes(ALIAS[v]||v)){history.replaceState(null,'','#'+trip+'/'+v);secret=trip}
   if(secret!==trip)openTripPage(secret);
   if(ALIAS[v]==='days'||v==='days')daysTab=DAYS_TAB[v]||'days';
+  const openPayForm=v==='payments';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';runForm=false;
+  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();

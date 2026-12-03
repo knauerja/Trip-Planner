@@ -34,8 +34,9 @@ Changes with the trip's dates, so the most useful things are on top at each stag
   - **The group still needs:** nights without makers (with "We'll make it"), packing items nobody's bringing (first five, with "I'll bring it"), households that haven't added travel.
   - **What you signed up for:** their dinner nights (with headcount and food needs), what they're bringing, their travel.
   - **Your crew** (editable) and **House info**.
-- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and buttons for the list and "+ Add an expense"; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
+- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and a button for the list; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
 - **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
+- **"Paid for something?" (every phase):** what, amount, Add. Paid by this household, split evenly across all households, with a confirmation ("Added Kayak rental, $120.00, split evenly"). "More options" opens the full expense form.
 
 ### 2. Days
 One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Days opens at today's card, marked "Today," with earlier days dimmed.
@@ -67,13 +68,14 @@ A running list of what to buy, for a big grocery run or a quick stop. No claims 
 - **Store runs:** "I'm heading to the store" (on Groceries, and on Home's grocery card during the trip) asks "Which store?" (optional, remembers the last one) and starts a run. One run at a time.
   - Everyone else sees "Banaz & John are at Harris Teeter · Started 10 minutes ago" at the top of Home (in every phase, with an "Add something for them to get" box) and of Groceries.
   - The shopper sees "You're shopping at Harris Teeter," items added since they started marked **New** with a count, and "Done shopping" or "Done, clear the N I got."
+  - After Done, the shopper sees "Add this run as an expense?" (on Groceries and Home) with "Groceries · Harris Teeter" filled in; they type the total, or tap No thanks.
   - A run ends when the shopper taps Done, or by itself after 2 hours. Stored in the trip settings: who, store, start and end time, plus the last store used.
 
 ### 5. Money
-Sub-tabs: Who owes who, House, Expenses, Payments.
+Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's now the History list at the bottom of Settle up. Its old address opens Settle up with the "Record a payment" form ready.)
 - **Expenses:** item, amount, paid by, date, and the split: "Split evenly" (1 share per household) or "Custom split" (− / + steppers per household; 0 = sat out, extra shares for extra tickets like an older kid). Live per-household amounts while editing.
-- **Payments:** money one household sent another. Not counted as trip spending.
-- **Who owes who:** settle-up list for everything except the house. Two methods (see math). Pay buttons and "Mark as paid" on each line. A note at the top links to the house balance. Cards per household: paid, share, sent, received, balance.
+- **History** (bottom of Settle up): payments one household sent another, newest first, with Delete. "+ Record a payment" opens the form; "Mark as paid" adds one automatically. Not counted as trip spending.
+- **Settle up:** settle-up list for everything except the house. Two methods (see math). Pay buttons and "Mark as paid" on each line. A note at the top links to the house balance. Cards per household: paid, share, sent, received, balance.
 - **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
