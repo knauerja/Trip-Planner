@@ -87,6 +87,9 @@ The organizer collects song suggestions (for example with a Google Form), builds
 - **Home → Music:** each playlist that has at least one link, with a button per app. The app a device tapped last is listed first. Playlists without links yet are named with "They'll show up here once they're shared." Before and during the trip, a "Suggest songs for the playlists" button opens the song request link.
 - (Earlier versions had one playlist link as a button at the top of every screen. A trip that still has only that link shows it as the song request link.)
 
+## Example text in boxes
+Empty text boxes show short, generic hints in light gray ("Something to do," "Allergies or diets, if any," "e.g. 4 pm"). Never names, places, dishes or anything that sounds like a particular group.
+
 ## Removing things, and Undo
 Removing an item, idea, expense or payment takes one tap. A note at the bottom ("Removed “Cooler”") offers Undo for 7 seconds, which puts it back exactly as it was, with its claims and packed checks. "Clear checked items" on Groceries works the same way. Removing a household or a packing category still asks you to tap twice.
 
