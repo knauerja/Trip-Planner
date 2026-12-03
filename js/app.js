@@ -1216,6 +1216,10 @@ const isField=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([ty
 document.addEventListener('focusin',e=>{if(isField(e.target))document.body.classList.add('typing')});
 document.addEventListener('focusout',e=>{if(!isField(e.relatedTarget))document.body.classList.remove('typing')});
 
+// The home screen app opens at whatever link it was saved with, often a tab like Days.
+// Start it on Home instead. (Not after an update reload, which keeps you where you were.)
+{const{secret,v}=parseHash(),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ if(standalone&&secret&&v&&!/[?&]u=/.test(location.search))history.replaceState(null,'','#'+secret)}
 window.addEventListener('hashchange',route);
 route();
 checkForUpdate();
