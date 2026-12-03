@@ -943,6 +943,13 @@ function renderHome(){
   const openBox=`<form class="box" id="openlink"><label>Have a trip link? Paste it here<input id="olLink" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Trip link" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">Open the trip</button></div></form>`;
   const firstVisitHere=standalone&&!myTrips().length&&!created;
   if(firstVisitHere)h+=band('Open your trip','blu','The home screen app keeps its own list of trips, separate from Safari. Paste your trip link once and it will be remembered here.')+openBox;
+  // Your trips come first: opening a trip is what people do most. Starting one is rare.
+  const list=myTrips();
+  if(list.length&&!created){
+    h+=band('Your trips','blu','Trips opened on this device.');
+    for(const t of list)h+=`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(fmtRange(t.start,t.end))}</span></h3>${t.place?`<p>${esc(t.place)}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
+  }
+  if(!firstVisitHere&&!created)h+=openBox;
   if(created){
     const link=location.origin+location.pathname+'#'+created;
     h+=band('Your trip is ready','grn','Send this link to your group. Anyone with it can see and change the trip, so share it only with them.');
@@ -956,12 +963,6 @@ function renderHome(){
     <div id="ntList" style="display:grid;gap:8px">${hhInput()}${hhInput()}${hhInput()}</div>
     <div class="bar" style="margin:0"><button type="button" class="b ghost small" data-act="nthh">+ Add another household</button></div>
     <div class="bar" style="margin:0"><button class="b" type="submit">Start the trip</button></div></form>`;
-  }
-  const list=myTrips();
-  if(!firstVisitHere&&!created)h+=openBox;
-  if(list.length){
-    h+=band('Your trips','blu','Trips opened on this device.');
-    for(const t of list)h+=`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(fmtRange(t.start,t.end))}</span></h3>${t.place?`<p>${esc(t.place)}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
   }
   $('#main').innerHTML=h;
 }

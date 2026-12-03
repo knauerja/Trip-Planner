@@ -170,7 +170,7 @@ textarea{min-height:64px;resize:vertical}
 a.b.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 a.b.small{min-height:36px;padding:6px 12px;font-size:14px}
 .sharelink{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-body.home #tabs,body.home .setup{display:none}
+body.home #tabs,body.home .setup,body.home .foot{display:none}
 .foot{padding-top:0;font-size:14px;color:var(--soft)}
 .foot a{color:var(--soft)}
 .tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--ros);color:var(--pays);font-size:12px;line-height:20px;text-align:center}
