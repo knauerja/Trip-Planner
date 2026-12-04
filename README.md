@@ -42,7 +42,7 @@ For the curious. In short: the website is just files, the trips live in a small 
 
 **7. Starting trips is rate-limited** (by a fingerprint of the address it comes from, not the address itself), to slow down spam.
 
-**8. Tests run on every change.** GitHub checks the money math, the grocery and packing sorting, and that no secret key ever ends up in the code.
+**8. Tests run on every change.** GitHub checks the money math, the grocery and packing sorting, the dates poll, places and carpool rules, how saves decide what to send, and that no secret key ever ends up in the code.
 
 ## Privacy and security
 
@@ -107,6 +107,8 @@ It's plain HTML, CSS and JavaScript with no build step and no dependencies.
 | `js/money.js` | All the money math |
 | `js/grocery.js` | Grocery sections and the word list that sorts items into them |
 | `js/store.js` | Saving and loading (Supabase, or practice mode) |
+| `js/savediff.js` | Which fields of a record changed, so saves send only what's needed |
+| `js/plan.js` | The dates poll, places shortlist and carpool rules |
 | `config.js` | Your Supabase address and public key |
 | `manifest.webmanifest`, `icons/` | The home screen icon and the picture shown when a link is pasted into a text |
 | `tools/make-images.html` | Draws those images; open it on the local server to change them |
@@ -124,7 +126,7 @@ python3 -m http.server 8000
 Then go to http://localhost:8000. Press Control-C in Terminal to stop.
 
 **Tests.**
-- **Money math and key safety:** open http://localhost:8000/tests/ while the server above is running, or run `node tests/run.mjs` if you have Node. GitHub runs these automatically on every change (see the **Actions** tab).
+- **Money math, sorting, voting, carpools and key safety:** open http://localhost:8000/tests/ while the server above is running, or run `node tests/run.mjs` if you have Node. GitHub runs these automatically on every change (see the **Actions** tab).
 - **Database privacy:** after setting up Supabase, run `python3 tests/check_security.py`. It acts like a stranger without a link and checks that they can't list, read or change anything. Each run leaves one small test trip that nobody can see.
 
 ## License

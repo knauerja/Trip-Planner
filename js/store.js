@@ -19,6 +19,7 @@
 //   "practice" this browser only (when config.js is blank)
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js?v=__VERSION__';
 import { keyProblem } from './keycheck.js?v=__VERSION__';
+import { changedFields, removedFields } from './savediff.js?v=__VERSION__';
 
 export const COLLECTIONS = ['settings', 'expenses', 'payments', 'dinners', 'items',
   'travel', 'food', 'ideas', 'profiles'];
@@ -70,9 +71,6 @@ async function rpc(fn, args) {
 }
 
 /** Fields whose value changed between two versions of a record. */
-function changedFields(before, after) {
-  return Object.keys(after).filter(k => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
-}
 
 /**
  * If the only change is one household added to or removed from a "who" or
@@ -96,12 +94,16 @@ let canPatch = true; // false if the database hasn't been updated with patch_doc
  *   - a new record is saved whole (put_doc)
  *   - a claim or +1 adds or removes one household (toggle_in_list)
  *   - anything else sends only the fields that changed (patch_doc)
+ *   - if a field was taken out (or set to nothing), the whole record is saved
+ *     instead (put_doc), since a partial save can only add or change fields,
+ *     never remove one
  */
 async function saveCloud(me, collection, id, before, data) {
   const base = { p_secret: me.secret, p_collection: collection, p_id: id, p_pin: me.pin || null };
   if (before && canPatch) {
     const fields = changedFields(before, data);
     if (!fields.length) return null;
+    if (removedFields(before, data).length) return rpc('put_doc', { ...base, p_data: data });
     try {
       const t = listToggle(collection, before, data, fields);
       if (t) return await rpc('toggle_in_list', { ...base, p_field: t.field, p_value: t.value, p_add: t.add });

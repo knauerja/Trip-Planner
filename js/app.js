@@ -51,6 +51,7 @@ function applyTheme(t){
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEME_BAR[t][matchMedia('(prefers-color-scheme: dark)').matches?1:0];
 }
 import { SECTIONS, SECTION_KEYS, guessSection, guessPackGroup, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
+import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor } from './plan.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -180,12 +181,10 @@ const dinnerOf=d=>S.dinners.find(x=>x.id===d)||{};
    with. Their times then follow that household's, so a change is made once. One level only:
    riding with someone who is themselves riding falls back to the rider's own (empty) times. */
 const ownTravel=id=>S.travel.find(x=>x.id===id)||{id};
-function travelOf(id){const a=ownTravel(id);
-  if(a.mode==='ride'&&a.rideWith&&a.rideWith!==id&&households().some(c=>c.id===a.rideWith)){const d=ownTravel(a.rideWith);
-    if(d.mode!=='ride')return{...a,from:d.from||'',arriveDate:d.arriveDate||'',arriveTime:d.arriveTime||'',departDate:d.departDate||'',departTime:d.departTime||'',via:d.mode||'drive'}}
-  return a}
-const isRiding=id=>{const a=travelOf(id);return a.mode==='ride'&&!!a.via};
-const ridersOf=id=>households().filter(c=>{const a=ownTravel(c.id);return a.mode==='ride'&&a.rideWith===id&&isRiding(c.id)}).map(c=>c.id);
+// The rules live in js/plan.js (tested); these just pass in this trip's data.
+const travelOf=id=>travelFor(id,S.travel,ids());
+const isRiding=id=>isRidingWith(id,S.travel,ids());
+const ridersOf=id=>ridersFor(id,S.travel,ids());
 /** "Getting in around 4:00 PM: Zac & Kara + Collin & Amy (carpooling)" lines for one day. */
 function travelLines(ds){const comings=[],goings=[];
   for(const c of households()){if(isRiding(c.id))continue;const a=travelOf(c.id),fly=a.mode==='fly',rs=ridersOf(c.id);
@@ -933,7 +932,7 @@ async function finishQ(){
   const a=S.travel.find(x=>x.id===m)||{};
   await store.put('travel',m,{...strip(a),mode:Q.mode,rideWith:Q.mode==='ride'?Q.rideWith:'',from:Q.mode==='drive'?Q.from.trim():'',arriveDate:Q.aDate,arriveTime:Q.aTime,departDate:Q.lDate,departTime:Q.lTime,note:Q.note.trim(),onboarded:true});
   {const old=profOf(m);await store.put('profiles',m,{...strip(old),adults:Math.max(0,Number(Q.adults)||0),kids:Math.max(0,Number(Q.kids)||0),ages:String(Q.ages).trim(),needs:String(Q.needs).trim(),pay:Object.fromEntries(PAY.map(([k])=>[k,String(Q.pay[k]||'').trim()]))})}
-  for(const d of Q.nights){const r=S.dinners.find(x=>x.id===d)||{};if(r.chef)continue;await store.put('dinners',d,{dinner:r.dinner||Q.meal.trim(),drink:r.drink||'',plan:r.plan||'',chef:m})}
+  for(const d of Q.nights){const r=S.dinners.find(x=>x.id===d)||{};if(r.chef)continue;await store.put('dinners',d,{...strip(r),dinner:r.dinner||Q.meal.trim(),drink:r.drink||'',plan:r.plan||'',chef:m})}
   for(const id of Q.claims){const x=S.items.find(i=>i.id===id);if(!x)continue;const w=whoArr(x);if(!w.includes(m))await store.put('items',x.id,{...strip(x),who:[...w,m]})}
   {const have=new Set(S.items.filter(isShared).map(x=>normalizeItem(x.item)));
    for(const t of Q.adds){if(have.has(normalizeItem(t)))continue;have.add(normalizeItem(t));
@@ -950,10 +949,9 @@ async function finishQ(){
    Saved in the 'ideas' collection with kind 'dates':
      { kind:'dates', start, end, by, votes:{id: 1 works | 0 maybe | -1 can't}, createdAt } */
 let addingDates=false;
-function dateTally(x){const v=x.votes||{},hs=ids(),ans=id=>v[id];
-  return{yes:hs.filter(id=>ans(id)===1),maybe:hs.filter(id=>ans(id)===0),no:hs.filter(id=>ans(id)===-1),none:hs.filter(id=>ans(id)==null)}}
-const sortedDates=()=>[...S.dateOpts].sort((a,b)=>{const A=dateTally(a),B=dateTally(b);
-  return A.no.length-B.no.length||B.yes.length-A.yes.length||B.maybe.length-A.maybe.length||String(a.start).localeCompare(String(b.start))});
+// The ranking rules live in js/plan.js (tested).
+const dateTally=x=>tallyDates(x,ids());
+const sortedDates=()=>rankDates(S.dateOpts,ids());
 function dateCard(x,best){
   const t=dateTally(x),mine=(x.votes||{})[me],a=pd(x.start),b=pd(x.end),nights=a&&b?Math.round((b-a)/864e5):0;
   const btn=(v,label)=>`<button class="b small${mine===v?'':' ghost'}" data-act="dvote" data-id="${esc(x.id)}" data-v="${v}" aria-pressed="${mine===v}" ${readOnly||!knowMe()?'disabled':''}>${label}</button>`;
@@ -1013,11 +1011,9 @@ document.addEventListener('submit',async ev=>{
        status: '' | 'gone' | 'booked', createdAt } */
 let editPlace=null,bookPlace=null,addingPlace=false;
 const deciding=()=>!!S.settings?.deciding;
-const placeScore=x=>{const v=Object.entries(x.votes||{}).filter(([id])=>ids().includes(id));
-  return{up:v.filter(([,n])=>n>0).length,down:v.filter(([,n])=>n<0).length,ups:v.filter(([,n])=>n>0).map(([id])=>id)}};
-/** Best first: booked, then by likes minus dislikes, then oldest; no-longer-available last. */
-const sortedPlaces=()=>[...S.places].sort((a,b)=>{const r=x=>x.status==='booked'?0:x.status==='gone'?2:1;
-  return r(a)-r(b)||(placeScore(b).up-placeScore(b).down)-(placeScore(a).up-placeScore(a).down)||(a.createdAt||0)-(b.createdAt||0)});
+// Scoring and ranking live in js/plan.js (tested).
+const placeScore=x=>scorePlace(x,ids());
+const sortedPlaces=()=>rankPlaces(S.places,ids());
 function placeForm(x){x=x||{};const id=x.id?'pe':'pn';
   return `<form class="box placef" id="${x.id?'placeEdit':'placeNew'}" ${x.id?`data-id="${esc(x.id)}"`:''}>
     <label>Name<input id="${id}Name" placeholder="e.g. Blue house on Ocean Blvd" required maxlength="80" value="${esc(x.title||'')}"></label>
