@@ -68,7 +68,7 @@ const parseAmt=v=>{const n=Number(String(v).replace(/[$,\s]/g,''));return isFini
 
 let readOnly=false,view='mine',editing=null,draft=null,nextDraft=null,method='purchase',editDay=null,editArr=null,armed=null,pending=false;
 const practice=backend.mode==='practice';
-const blankS=()=>({settings:null,expenses:[],payments:[],dinners:[],items:[],travel:[],food:[],ideas:[],places:[],profiles:[],ready:false,stale:false,missing:false});
+const blankS=()=>({settings:null,expenses:[],payments:[],dinners:[],items:[],travel:[],food:[],ideas:[],places:[],dateOpts:[],profiles:[],ready:false,stale:false,missing:false});
 let S=blankS();
 let trip='';            // the open trip's secret; '' on the home page
 let closeTrip=()=>{};
@@ -357,6 +357,7 @@ function vMine(){
   const phase=tripPhase(),known=me&&households().some(c=>c.id===me);
   let h=banner()+(known?'':householdPicker())+homeHeader(phase)+runBanner('home')+receiptCard();
   if(phase==='before'){
+    if(!S.settings?.start)h+=datesHome();
     if(deciding())h+=placesHome();
     if(known)h+=yourTodos();
     h+=groupNeeds()+quickExpense()+musicSection('before');
@@ -848,6 +849,7 @@ function vSetup(){
   let h=banner()+band('Trip setup','lav')+`<div class="mcard"><div class="m">Trip link. Anyone with it can open this trip.</div><div class="sharelink" style="margin:6px 0">${esc(tripLink())}</div><button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button></div>`;
   if(readOnly)return h+band(HH('Households','People'),'lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
+  if(S.settings?.start&&S.dateOpts.length)h+=`<div class="mcard"><div class="m">The group voted on ${S.dateOpts.length} date ${plural(S.dateOpts.length,'option')}. <a href="#dates">See them</a></div></div>`;
   h+=deciding()?`<div class="mcard"><div class="t">Comparing places to stay</div><div class="m">${S.places.length} on the list. <a href="#places">See them</a></div></div>`
     :`<div class="mcard"><div class="m">${S.places.length?`You compared ${S.places.length} ${plural(S.places.length,'place')} to stay. <a href="#places">See them</a>`:'Still picking where to stay? Make a shortlist everyone can vote on.'}</div>${S.places.length?'':'<div class="bar" style="margin:8px 0 0"><button class="b small" data-act="startdeciding">Compare places to stay</button></div>'}</div>`;
   h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label>${stayPicker('tStay',stayOf(s))}<label><span id="tPlaceL">${ST().field}</span><input id="tPlace" placeholder="${esc(ST().name)}" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label>${themePicker('tTheme',themeOf(s))}${mealsPicker('tMeals',mealsOf(s))}${splitPicker('tSplit',s.splitBy)}<div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
@@ -913,6 +915,63 @@ async function finishQ(){
   for(const t of Q.ideas.map(t=>t.trim()).filter(Boolean))await store.put('ideas',newId(),{title:t,note:'',link:'',by:m,votes:[m],day:'',time:'',createdAt:Date.now()});
   Q=null;renderQ();render();
 }
+
+/* ---------- When works? A dates poll ----------
+   While the trip has no dates, Home opens with "When works?": date options anyone can add,
+   and each household answers Works, Maybe or Can't. Best first: fewest can'ts, then most
+   works, then most maybes. "Go with these dates" sets the trip's dates (with Undo), which
+   ends the poll; Trip setup still links to it (#dates).
+   Saved in the 'ideas' collection with kind 'dates':
+     { kind:'dates', start, end, by, votes:{id: 1 works | 0 maybe | -1 can't}, createdAt } */
+let addingDates=false;
+function dateTally(x){const v=x.votes||{},hs=ids(),ans=id=>v[id];
+  return{yes:hs.filter(id=>ans(id)===1),maybe:hs.filter(id=>ans(id)===0),no:hs.filter(id=>ans(id)===-1),none:hs.filter(id=>ans(id)==null)}}
+const sortedDates=()=>[...S.dateOpts].sort((a,b)=>{const A=dateTally(a),B=dateTally(b);
+  return A.no.length-B.no.length||B.yes.length-A.yes.length||B.maybe.length-A.maybe.length||String(a.start).localeCompare(String(b.start))});
+function dateCard(x,best){
+  const t=dateTally(x),mine=(x.votes||{})[me],a=pd(x.start),b=pd(x.end),nights=a&&b?Math.round((b-a)/864e5):0;
+  const btn=(v,label)=>`<button class="b small${mine===v?'':' ghost'}" data-act="dvote" data-id="${esc(x.id)}" data-v="${v}" aria-pressed="${mine===v}" ${readOnly||!knowMe()?'disabled':''}>${label}</button>`;
+  const line=(label,list,cls)=>list.length?`<div class="m"><span class="${cls||''}">${label}:</span> ${list.map(id=>esc(nameOf(id))).join(', ')}</div>`:'';
+  const open=!S.settings?.start;
+  return `<div class="mcard"><div class="t">${best?'<span class="chip booked">Best so far</span> ':''}${esc(fmtRange(x.start,x.end))}</div><div class="m">${a?WD[a.getDay()].slice(0,3):''} to ${b?WD[b.getDay()].slice(0,3):''} · ${nights} ${plural(nights,'night')}</div>
+    ${open?`<div class="bar" style="margin:8px 0 0">${btn(1,'Works')}${btn(0,'Maybe')}${btn(-1,"Can't")}</div>`:''}
+    ${line('Works',t.yes,'pos')}${line('Maybe',t.maybe)}${line("Can't",t.no,'neg')}${open?line('Not answered yet',t.none,'blank'):''}
+    ${readOnly||!open?'':`<div class="bar" style="margin:8px 0 0"><button class="b small${best?'':' ghost'}" data-act="godates" data-id="${esc(x.id)}">Go with these dates</button><button class="x" data-act="del" data-col="ideas" data-id="${esc(x.id)}" aria-label="Remove ${esc(fmtRange(x.start,x.end))}">×</button></div>`}</div>`}
+function datesList(){
+  const list=sortedDates(),top=list[0],tt=top&&dateTally(top);
+  let h=list.map(x=>dateCard(x,x===top&&list.length>1&&(tt.yes.length||tt.maybe.length))).join('');
+  if(!readOnly&&!S.settings?.start)h+=addingDates?`<form class="box" id="datef"><div class="two"><label>Check-in<input id="dfStart" type="date" required></label><label>Checkout<input id="dfEnd" type="date" required></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Add these dates</button><button type="button" class="b ghost small" data-act="canceldates">Cancel</button></div></form>`
+    :`<div class="bar"><button class="b ghost small" data-act="adddates">Add date option</button></div>`;
+  return h;
+}
+function datesHome(){
+  let h=sec('When works?');
+  if(!S.dateOpts.length&&readOnly)return '';
+  if(!S.dateOpts.length)h+=card(`<div class="m">No dates yet. Add a few options and everyone can say which ones work.</div>`);
+  else if(!knowMe()&&!readOnly)h+=`<div class="note">${HH('Pick your household','Pick your name')} above to answer.</div>`;
+  return h+datesList();
+}
+function vDates(){return banner()+band('When works?','grn',S.settings?.start?`The options the group voted on. The trip is set for ${esc(fmtRange(S.settings.start,S.settings.end))}.`:'Add date options, then everyone answers Works, Maybe or Can\'t.')+(S.dateOpts.length?datesList():'<p class="empty">No date options.</p>')}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');if(!b||readOnly)return;const a=b.dataset.act,x=S.dateOpts.find(d=>d.id===b.dataset.id);
+  if(a==='adddates'){addingDates=true;render();$('#dfStart')?.focus()}
+  else if(a==='canceldates'){addingDates=false;render()}
+  else if(a==='dvote'&&x){if(!knowMe())return alertNote(HH('Pick your household','Pick your name')+' first so your answer counts.');
+    const v=Number(b.dataset.v),votes={...(x.votes||{})};if(votes[me]===v)delete votes[me];else votes[me]=v;
+    // The whole votes object is sent, so taking an answer back (removing a key) sticks.
+    await store.put('ideas',x.id,{...strip(x),votes})}
+  else if(a==='godates'&&x){const old={start:S.settings?.start||'',end:S.settings?.end||''};
+    await saveSettings({...S.settings,start:x.start,end:x.end});render();
+    showUndo(`Set the trip for ${fmtRange(x.start,x.end)}`,async()=>{await saveSettings({...S.settings,...old});render()})}
+});
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;if(f.id!=='datef')return;ev.preventDefault();if(readOnly)return;
+  const start=$('#dfStart').value,end=$('#dfEnd').value;if(!start||!end)return;
+  if(end<start)return alertNote('Checkout needs to be on or after check-in.');
+  if(S.dateOpts.some(d=>d.start===start&&d.end===end))return alertNote('Those dates are already on the list.');
+  if(f.contains(document.activeElement))document.activeElement.blur();
+  addingDates=false;await store.put('ideas',newId(),{kind:'dates',start,end,by:me||'',votes:knowMe()?{[me]:1}:{},createdAt:Date.now()});render();
+});
 
 /* ---------- Places to stay: a shortlist the group votes on ----------
    While a trip is "still picking a place" (settings.deciding), Home opens with the top few
@@ -1019,11 +1078,11 @@ function render(){
   const s=S.settings||{},name=s.name||APP_NAME;$('#tripName').textContent=name;document.title=name;
   const when=fmtRange(s.start,s.end);
   $('#tripSub').textContent=[s.place,s.address,when].filter(Boolean).join(' · ')||'Set up your trip to start';
-  const tab=['balances','house','expenses','payments'].includes(view)?'money':view==='places'?'mine':view;
+  const tab=['balances','house','expenses','payments'].includes(view)?'money':['places','dates'].includes(view)?'mine':view;
   document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x.dataset.v===tab));
   {const open=openNights().length;$('#tabs a[data-v=days] .tl').innerHTML='Agenda'+(open?` <span class="cnt">${open}</span>`:'')}
   {const n=unclaimedPacking();$('#tabs a[data-v=packing] .tl').innerHTML='Packing'+(n?` <span class="cnt">${n}</span>`:'')}
-  const V={places:vPlaces,mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,setup:vSetup};
+  const V={dates:vDates,places:vPlaces,mine:vMine,days:vDays,packing:vPacking,groceries:vGroceries,balances:vBalances,house:vHouse,expenses:vExpenses,setup:vSetup};
   $('#main').innerHTML=(V[view]||vMine)();
   scrollToToday();
   if(!Q&&S.ready&&!S.stale)setTimeout(maybeQuestionnaire,0);
@@ -1039,7 +1098,7 @@ function fail(e){console.error(e);alertNote(e&&e.code==='gone'?'Someone else jus
    seconds, which saves the same records back (same ids, so claims and packed checks return). */
 let undoTimer=0;
 async function removeWithUndo(col,ids){
-  const recs=ids.map(id=>[...(S[col]||[]),...(col==='ideas'?S.places:[])].find(x=>x.id===id)).filter(Boolean);
+  const recs=ids.map(id=>[...(S[col]||[]),...(col==='ideas'?[...S.places,...S.dateOpts]:[])].find(x=>x.id===id)).filter(Boolean);
   if(!recs.length)return;
   // Close any edit form for what's going, and let go of the cursor so the screen redraws.
   editGro=null;editPack=null;if(editing&&ids.includes(editing)){editing=null;draft=null}
@@ -1064,7 +1123,7 @@ function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.ins
 // field left out would keep its old value (switching back to "Mostly cooking in" wouldn't stick).
 const saveSettings=s=>store.put('settings','settings',{name:s.name||'',theme:THEME_IDS.includes(s.theme)?s.theme:undefined,place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,meals:mealsOf(s),splitBy:s.splitBy==='person'?'person':'household',stay:stayOf(s),deciding:!!s.deciding,bookedPlace:typeof s.bookedPlace==='string'?s.bookedPlace:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editSlot||editPlace||bookPlace||(addingPlace&&view==='places')||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editSlot||editPlace||bookPlace||(addingPlace&&view==='places')||addingDates||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -1182,7 +1241,7 @@ document.addEventListener('submit',async ev=>{
 // Addresses look like  #<trip secret>/<screen>,  for example  #8fK2…/meals.
 // The secret sits after the #, so browsers never send it to the web host.
 // Links inside the app are plain  #meals  and get the trip added back here.
-const VIEWS=['mine','days','packing','groceries','balances','house','expenses','setup','places'];
+const VIEWS=['mine','days','packing','groceries','balances','house','expenses','setup','places','dates'];
 // Older addresses still work: Dinners, Plans and Travel are now parts of Days.
 const ALIAS={payments:'balances',agenda:'days',week:'days',meals:'days',plans:'days',itinerary:'days',ideas:'days',travel:'days',arrivals:'days',bring:'packing'};
 const DAYS_TAB={ideas:'ideas',travel:'travel',arrivals:'travel'};
@@ -1202,7 +1261,7 @@ function openTripPage(secret){
   closeTrip=backend.openTrip(secret,
     snap=>{const first=!S.ready;Object.assign(S,snap,{ready:true,missing:false,stale:false});
       // Places to stay are saved with the ideas (kind 'place'), so no new storage was needed.
-      S.places=S.ideas.filter(x=>x.kind==='place');S.ideas=S.ideas.filter(x=>x.kind!=='place');rememberTrip();first?render():soft()},
+      S.places=S.ideas.filter(x=>x.kind==='place');S.dateOpts=S.ideas.filter(x=>x.kind==='dates');S.ideas=S.ideas.filter(x=>x.kind!=='place'&&x.kind!=='dates');rememberTrip();first?render():soft()},
     (status,detail)=>{if(status==='pin'){const was=readOnly;pinState=detail;readOnly=['missing','wrong','locked'].includes(detail);if(detail==='wrong'){try{localStorage.removeItem(pinKey())}catch(e){}}if(S.ready&&was!==readOnly)render()}
       else if(status==='missing'){S.missing=true;S.ready=true;render()}else if(status==='stale'){if(!S.stale){S.stale=true;S.ready?soft():render()}}else if(status==='ok'&&S.stale){S.stale=false;soft()}},
     (()=>{try{return localStorage.getItem(pinKey())||''}catch(e){return''}})());
@@ -1215,7 +1274,7 @@ function route(){
   const openPayForm=v==='payments';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editSlot=null;editPlace=null;bookPlace=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;editPack=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
+  editDay=null;editSlot=null;editPlace=null;bookPlace=null;addingDates=false;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;editPack=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();
@@ -1267,6 +1326,7 @@ function renderHome(){
     ${themePicker('ntTheme','beach')}
     ${mealsPicker('ntMeals','cook')}
     <div class="two"><label>Check-in<input id="ntStart" type="date"></label><label>Checkout<input id="ntEnd" type="date"></label></div>
+    <p class="hint" style="margin:-4px 0 0">Not sure yet? Leave the dates blank and the group can vote on a few options.</p>
     ${splitPicker('ntSplit','household')}
     <div><div style="font-weight:600;font-size:14px">Who's going</div><div class="hint">One name per household or person, to match the choice above.</div></div>
     <div id="ntList" style="display:grid;gap:8px">${hhInput()}${hhInput()}${hhInput()}</div>
@@ -1442,7 +1502,7 @@ function download(name,type,text){
 const fileBase=()=>((S.settings?.name||'trip').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'trip')+'-'+today();
 function tripJson(){
   const out={exportedFrom:'Trip Planner',exportedAt:new Date().toISOString(),settings:S.settings};
-  for(const c of backend.COLLECTIONS.slice(1))out[c]=c==='items'?S.items.filter(visibleItem):c==='ideas'?[...S.ideas,...S.places]:S[c];
+  for(const c of backend.COLLECTIONS.slice(1))out[c]=c==='items'?S.items.filter(visibleItem):c==='ideas'?[...S.ideas,...S.places,...S.dateOpts]:S[c];
   return JSON.stringify(out,null,2);
 }
 /** One spreadsheet cell. Text that a spreadsheet could run as a formula gets a leading ' so it stays text. */
@@ -1463,6 +1523,7 @@ function tripCsv(){
     if(isOut(d))rows.push(['Dinner out',d.id,d.place||'',d.booked?nameOf(d.booked):'','',[d.time?fmtTime(d.time):'',d.link||''].filter(Boolean).join(' · ')]);
     else rows.push(['Dinner',d.id,d.dinner||'',d.chef?nameOf(d.chef):'','',d.drink?'Drink: '+d.drink:'']);
   for(const f of S.food)rows.push([{breakfast:'Breakfast',lunch:'Lunch',snack:'Snack'}[f.meal]||'Food','',f.item||'',f.where||'','','']);
+  for(const x of S.dateOpts){const t=dateTally(x);rows.push(['Dates option',x.start||'',fmtRange(x.start,x.end),x.by?nameOf(x.by):'','',join([t.yes.length?'Works: '+t.yes.map(nameOf).join(', '):'',t.maybe.length?'Maybe: '+t.maybe.map(nameOf).join(', '):'',t.no.length?"Can't: "+t.no.map(nameOf).join(', '):''])])}
   for(const x of S.places)rows.push(['Place to stay','',x.title||'',x.by?nameOf(x.by):'',x.price?amt(x.price):'',join([x.status==='booked'?'Booked':x.status==='gone'?'No longer available':'',x.link,x.area,x.beds?x.beds+' bedrooms':'',x.sleeps?'sleeps '+x.sleeps:'',x.note,placeScore(x).up?'Likes: '+placeScore(x).up:''])]);
   for(const x of S.ideas)rows.push([x.day?'Plan':'Idea',x.day||'',x.title||'',x.by?nameOf(x.by):'','',join([x.time?'Time: '+fmtTime(x.time):'',x.note,x.link,voteArr(x).length?'Votes: '+voteArr(x).length:''])]);
   for(const x of [...S.items].filter(visibleItem).sort(byCreated))

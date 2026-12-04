@@ -83,6 +83,15 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
 ### Trip setup
 Trip name, house name, address, type of trip (see the look), where you're staying, how you're eating dinner and splitting costs by (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
 
+### When works? (a dates poll)
+For a trip with no dates yet. The Start a trip form says dates can be left blank for this.
+- **Home opens with "When works?"** while the trip has no dates (before the place shortlist, if that's on).
+- **Date options:** anyone adds a check-in and checkout. Each shows the range, the weekdays and the number of nights.
+- **Answers:** each household taps Works, Maybe or Can't (tap again to take it back). The card lists who said each, and who hasn't answered. Whoever adds an option counts as Works.
+- **Best first:** fewest Can'ts, then most Works, then most Maybes. The top one is tagged "Best so far" once anyone has answered.
+- **"Go with these dates"** sets the trip's dates, with Undo. That ends the poll; Trip setup links to the options afterward (#dates). × removes an option, with Undo.
+- Stored with the ideas (kind "dates").
+
 ### Picking a place to stay
 For a trip that hasn't booked anywhere yet. The Start a trip form has "We're still picking a place to stay"; an existing trip can turn it on from Trip setup ("Compare places to stay").
 - **While deciding,** Home opens (before the trip) with "Where should we stay?": the top three places and "Add a place", plus "See all" for the full list (#places).
@@ -175,6 +184,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
 - places to stay (saved with ideas, kind "place"): name, link, total price, area, bedrooms, sleeps, note, added by, votes (household → like or dislike), status (booked, no longer available)
+- date options (saved with ideas, kind "dates"): check-in, checkout, added by, answers (household → works, maybe or can't)
 - trip settings also: still deciding (yes/no), the booked place
 - items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)
 - travel: household, mode, from, arrive date/time, depart date/time, note
@@ -191,7 +201,7 @@ Changes from one person should show up for others within a few seconds (realtime
 - Rate-limit trip creation.
 
 ## Out of scope for version 1
-Bedroom assignments, receipts and photos, currencies other than USD, push notifications, native apps, a poll for dates (next).
+Bedroom assignments, receipts and photos, currencies other than USD, push notifications, native apps.
 
 ## Lessons from the prototype
 - `form.elements.item` is a built-in method, not the field named "item." Read fields with `querySelector('[name=item]')`.
