@@ -51,7 +51,7 @@ Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in t
 
 ### 3. Packing
 Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlier versions had a tab per category; they were folded into one list with headings so people don't tap through tabs to find what still needs someone.) The household picker only shows here when this device hasn't picked a household yet; otherwise it's changed from Home ("Not you?").
-- **Everyone's list:** an "Add an item" box at the top (name, category, Add, on one row), then one row of filter buttons, then the shared items under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" (at the end of the filter row) adds others (Beach stuff, Kid stuff), and empty categories can be removed. A hotel or apartment trip starts with Fun & games, Snacks & drinks and Shared stuff instead. Each heading and category filter shows a count of unclaimed items. Each item has an Edit button: rename it, move it to another category, or remove it. Sign-up buttons: "+ I'll bring it" (solid) when nobody has it, "+ Me too" (outlined) when someone else does, and a green "✓ Bringing" when your household does (tap it to stop bringing it).
+- **Everyone's list:** an "Add an item" box at the top (name, category, Add, on one row), then one row of filter buttons, then the shared items under category headings. Every new trip starts with Fun & games, Kitchen items, House items; "+ New category" (at the end of the filter row) adds others (Beach stuff, Kid stuff), and empty categories can be removed. A hotel trip starts with Fun & games, Snacks & drinks and Shared stuff instead. Each heading and category filter shows a count of unclaimed items. Each item has an Edit button: rename it, move it to another category, or remove it. Sign-up buttons: "+ I'll bring it" (solid) when nobody has it, "+ Me too" (outlined) when someone else does, and a green "✓ Bringing" when your household does (tap it to stop bringing it).
   - Filters: **All** (the default), **Needs someone** (only unclaimed items, across all categories; shown only when something needs someone), and one per category. On phones the row scrolls sideways. Home's links to the packing list open this view on Needs someone.
   - Each item can be claimed by more than one household. Buttons: "I'll bring it," "Me too," "Never mind." "Everyone" means each household brings their own.
   - The category picker follows the category filter, or else remembers the last category used.
@@ -104,11 +104,11 @@ For a trip that hasn't booked anywhere yet. The Start a trip form has "We're sti
 - Stored with the ideas (kind "place"), so older databases need no change.
 
 ### Where are you staying?
-A trip setting, also on the Start a trip and copy-a-trip forms: **A house or rental** (the default, and every older trip), **A hotel**, **An apartment**, or **With friends or family**. It only changes words:
-- The place-name box: "House" / "Hotel" / "Apartment" / "Staying with" (placeholder "e.g. Aunt Sue's"). On the forms it changes as soon as the choice does.
-- "House info" becomes "Hotel info", "Apartment info" or "Place info", everywhere it shows (Home, Trip setup, the PIN notes).
-- The door code is "Room number" for a hotel and "Door or building code" for an apartment. The "Good to know" hint fits the place (parking and breakfast hours for a hotel; house rules and what the hosts asked for friends or family).
-- The Money tab for the lodging cost, its payment plan and its payments say "Hotel", "Apartment" or "Place" instead of "House".
+A trip setting, also on the Start a trip and copy-a-trip forms: **A rental (house, apartment, condo)** (the default, and every older trip), **A hotel**, or **With friends or family**. (An earlier separate Apartment choice was folded into Rental; a trip saved with it reads as Rental.) It only changes words:
+- The place-name box: "House" / "Hotel" / "Staying with" (placeholder "e.g. Aunt Sue's"). On the forms it changes as soon as the choice does.
+- "House info" becomes "Hotel info" or "Place info", everywhere it shows (Home, Trip setup, the PIN notes).
+- The door code is "Room number" for a hotel. The "Good to know" hint fits the place (parking and breakfast hours for a hotel; house rules and what the hosts asked for friends or family).
+- The Money tab for the lodging cost, its payment plan and its payments say "Hotel" or "Place" instead of "House".
 Dinner wording no longer mentions a house: "Mostly cooking in" and "Cooking in."
 
 ### Splitting costs by: households or people
@@ -144,7 +144,7 @@ Opens the first time someone visits a trip on a device (bottom sheet, progress b
 4. Make a dinner: pick from nights with no makers, optional meal idea. Left out when every night has makers.
 5. Packing, one of:
    - **What can you bring:** tap unclaimed items on Everyone's list.
-   - **Bringing anything for the group?:** when Everyone's list is still empty (a new trip), a box to add things you're bringing, each shown below it with an × to undo. They go on Everyone's list already claimed by you, in a category guessed from the name (Fun & games, Kitchen items or House items, the last for anything it doesn't know; on hotel and apartment trips, Snacks & drinks or Shared stuff), as long as the trip has that category. A hint under the box gives ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip. No tap-to-add suggestions, since what fits depends on the trip and on who's flying.
+   - **Bringing anything for the group?:** when Everyone's list is still empty (a new trip), a box to add things you're bringing, each shown below it with an × to undo. They go on Everyone's list already claimed by you, in a category guessed from the name (Fun & games, Kitchen items or House items, the last for anything it doesn't know; on hotel trips, Snacks & drinks or Shared stuff), as long as the trip has that category. A hint under the box gives ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip. No tap-to-add suggestions, since what fits depends on the trip and on who's flying.
    - Left out when everything on the list is already claimed.
 6. Ideas for things to do: up to three.
 7. How do you like to get paid: Venmo, Cash App, PayPal, Zelle, Apple Cash.
@@ -180,7 +180,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
 
 ## Data (one trip = everything below scoped to that trip)
-- trip: name, house name, address, type of trip, where you're staying (house, hotel, apartment or friends), how you're eating dinner (cook, out or mix), splitting costs by (household or person), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
+- trip: name, house name, address, type of trip, where you're staying (rental, hotel or friends), how you're eating dinner (cook, out or mix), splitting costs by (household or person), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
 - dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by; breakfast and lunch out (each: restaurant, time, link, booked by)
 - food ideas: no longer used (older trips may still have some; they're kept in backups)

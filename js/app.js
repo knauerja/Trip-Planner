@@ -30,12 +30,10 @@ const splitPicker=(id,cur)=>`<label>Splitting costs by<select id="${id}"><option
 /* Where the group is staying. Only changes words: "House info" or "Hotel info", the Money
    tab for the lodging cost, the door code label, and so on. 'house' is the default. */
 const STAYS={
-  house:{label:'A house or rental',noun:'House',lower:'house',field:'House',name:'House or rental name',item:'House rental',
+  house:{label:'A rental (house, apartment, condo)',noun:'House',lower:'house',field:'House',name:'House or rental name',item:'House rental',
     code:'Door code',codePh:'Door or lockbox code',notes:'house rules, trash day, checkout chores'},
   hotel:{label:'A hotel',noun:'Hotel',lower:'hotel',field:'Hotel',name:'Hotel name',item:'Hotel',
     code:'Room number',codePh:'e.g. 412',notes:'parking, breakfast hours, front desk number'},
-  apartment:{label:'An apartment',noun:'Apartment',lower:'apartment',field:'Apartment',name:'Apartment or building name',item:'Apartment rental',
-    code:'Door or building code',codePh:'Door, buzzer or lockbox code',notes:'buzzer, trash and recycling, checkout chores'},
   friends:{label:'With friends or family',noun:'Place',lower:'place',field:'Staying with',name:"e.g. Aunt Sue's",item:'Place to stay',
     code:'Door code',codePh:'Door or garage code',notes:'house rules, parking, anything the hosts asked'},
 };
@@ -506,9 +504,9 @@ const unclaimedPacking=()=>S.items.filter(x=>isShared(x)&&!whoArr(x).length).len
 function grouped(list){const order=[],m={};for(const x of list){const g=(x.group||'').trim()||'Other';if(!m[g]){m[g]=[];order.push(g)}m[g].push(x)}return order.map(g=>[g,m[g]])}
 const byCreated=(a,b)=>(a.createdAt||0)-(b.createdAt||0);
 const DEF_CATS=['Fun & games','Kitchen items','House items'];
-// Hotels and apartments rarely need kitchen or house gear, so they start with these instead.
+// Hotels rarely need kitchen or house gear, so they start with these instead.
 const STAY_CATS=['Fun & games','Snacks & drinks','Shared stuff'];
-const defCats=stay=>['hotel','apartment'].includes(stay)?STAY_CATS:DEF_CATS;
+const defCats=stay=>stay==='hotel'?STAY_CATS:DEF_CATS;
 /** The packing category for a new item, guessed from its name (see js/grocery.js). Only one
     of the starting categories, and only if the trip still has it; otherwise none. */
 function guessPackCat(name){const g=guessPackGroup(name),cats=packCats();
