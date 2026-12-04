@@ -858,7 +858,7 @@ function vSetup(){
   if(readOnly)return h+band(HH('Households','People'),'lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
   if(S.settings?.start&&S.dateOpts.length)h+=`<div class="mcard"><div class="m">The group voted on ${S.dateOpts.length} date ${plural(S.dateOpts.length,'option')}. <a href="#dates">See them</a></div></div>`;
-  h+=deciding()?`<div class="mcard"><div class="t">Comparing places to stay</div><div class="m">${S.places.length} on the list. <a href="#places">See them</a></div></div>`
+  h+=deciding()?`<div class="mcard"><div class="t">Comparing places to stay</div><div class="m">${S.places.length} on the list. <a href="#places">See them</a></div><div class="bar" style="margin:8px 0 0"><button class="b ghost small" data-act="stopdeciding">We already have a place</button></div></div>`
     :`<div class="mcard"><div class="m">${S.places.length?`You compared ${S.places.length} ${plural(S.places.length,'place')} to stay. <a href="#places">See them</a>`:'Still picking where to stay? Make a shortlist everyone can vote on.'}</div>${S.places.length?'':'<div class="bar" style="margin:8px 0 0"><button class="b small" data-act="startdeciding">Compare places to stay</button></div>'}</div>`;
   h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label>${stayPicker('tStay',stayOf(s))}<label><span id="tPlaceL">${ST().field}</span><input id="tPlace" placeholder="${esc(ST().name)}" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label>${themePicker('tTheme',themeOf(s))}${mealsPicker('tMeals',mealsOf(s))}${splitPicker('tSplit',s.splitBy)}<div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
   h+=musicForm();
@@ -1057,6 +1057,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='pvote'&&x){if(!knowMe())return alertNote(HH('Pick your household','Pick your name')+' first (on Home) so your vote counts.');
     const v=Number(b.dataset.v),votes={...(x.votes||{})};if(votes[me]===v)delete votes[me];else votes[me]=v;await store.put('ideas',x.id,{...strip(x),votes})}
   else if(a==='startdeciding'){await saveSettings({...S.settings,deciding:true});location.hash='#places'}
+  // Turned on by mistake, or booked elsewhere: stop showing "Where should we stay?".
+  else if(a==='stopdeciding'){await saveSettings({...S.settings,deciding:false});render()}
 });
 document.addEventListener('submit',async ev=>{
   const f=ev.target;if(!['placeNew','placeEdit','bookf'].includes(f.id))return;ev.preventDefault();if(readOnly)return;

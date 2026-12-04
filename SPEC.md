@@ -99,7 +99,7 @@ For a trip that hasn't booked anywhere yet. The Start a trip form has "We're sti
 - **Each place:** name, listing link (Airbnb, VRBO, anything), total price, area, bedrooms, sleeps, notes, and who added it. The app shows the price per household (or per person) and per night when the dates are set. People type these in; the app doesn't read the listing.
 - **Voting:** each household gives a 👍 or 👎 (tap again to take it back). The names of who liked it show next to the buttons. Whoever adds a place likes it automatically. Best first: likes minus dislikes, then oldest. "No longer available" dims a place and moves it to the bottom; "Available again" undoes it. × removes it, with Undo.
 - **"We booked this one":** asks who booked it, the final total, check-in and checkout, and the address. Saving marks the place Booked, fills in the trip's place name, address and dates, adds the cost to the house payment plan (split evenly, paid by the booker) unless there's already one, ends deciding, and opens the payment plan.
-- After that, Trip setup links to the places the group compared.
+- After that, Trip setup links to the places the group compared. While deciding, Trip setup also has "We already have a place", which turns deciding off without booking anything through the list.
 - Stored with the ideas (kind "place"), so older databases need no change.
 
 ### Where are you staying?
