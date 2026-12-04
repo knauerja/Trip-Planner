@@ -47,6 +47,7 @@ Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in t
 - Header line with total headcount and a food-needs note. The Agenda tab shows a count of nights that need makers.
 - **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others vote it up with an up-arrow button (one vote per household; tap again to take it back). Sorted by votes, with the suggestion form below the list. "Add to a day" picks a day and optional time.
 - **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
+- **Carpools ("Riding with"):** a household can choose Riding with another household instead of Driving or Flying (only households that aren't riding with someone themselves can be picked). Their leaving-from, arrival and departure follow that household's, so a change is made once. The Agenda and Home show one line for the car: "Getting in around 4:00 PM: Zac & Kara + Collin & Amy (carpooling)" ("flying together" if the household they're with is flying). The Travel card says "Riding with Zac & Kara," and the driver's card lists who's riding along. The welcome questionnaire offers "Riding with someone," which asks who and skips the times.
 
 ### 3. Packing
 Two views, switched at the top: **Our packing** and **Everyone's list**. (Earlier versions had a tab per category; they were folded into one list with headings so people don't tap through tabs to find what still needs someone.) The household picker only shows here when this device hasn't picked a household yet; otherwise it's changed from Home ("Not you?").
@@ -139,7 +140,7 @@ Removing an item, idea, expense or payment takes one tap. A note at the bottom (
 Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"). Steps:
 1. Which household are you?
 2. Who's coming: adults, kids, kids' ages, food needs.
-3. Getting there: driving or flying, times, note.
+3. Getting there: driving, flying, or riding with another household; times (not when riding with someone), note.
 4. Make a dinner: pick from nights with no makers, optional meal idea. Left out when every night has makers.
 5. Packing, one of:
    - **What can you bring:** tap unclaimed items on Everyone's list.
@@ -188,7 +189,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - date options (saved with ideas, kind "dates"): check-in, checkout, added by, answers (household → works, maybe or can't)
 - trip settings also: still deciding (yes/no), the booked place
 - items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)
-- travel: household, mode, from, arrive date/time, depart date/time, note
+- travel: household, mode (drive, fly, or ride), riding with (household, when mode is ride), from, arrive date/time, depart date/time, note
 - expenses: item, amount, paid by, date, shares map, is house, installments, due dates
 - payments: from, to, amount, date, note, is house
 
