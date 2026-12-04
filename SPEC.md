@@ -43,6 +43,7 @@ Changes with the trip's dates, so the most useful things are on top at each stag
 Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Agenda opens at today's card, marked "Today," with earlier days dimmed.
 - **Each day:** who's getting in or heading home that day ("Getting in around 4:00 PM: Zac & Kara"), the timed plans (each can be taken off the day, back to Ideas), "+ Add a plan," and dinner.
 - **Dinner** (every night but the last): makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers" and have a "We'll make it" button. "Edit" changes all three. The last day shows checkout and the checkout time instead.
+- **Dinner out:** on a night marked as eating out, dinner shows the restaurant, time, a Map link (a map search for the restaurant near the house address), an optional reservation or menu link, and who booked it ("Booked by ●", or "Not booked yet" once a restaurant is picked). It never says "Needs makers" and isn't counted on the Agenda tab. Edit has a "Cooking at the house / Eating out" switch whenever the trip eats out at all; both plans are kept, so switching back loses nothing.
 - Header line with total headcount and a food-needs note. The Agenda tab shows a count of nights that need makers.
 - **Ideas** sub-tab: anyone suggests something to do (title, optional details, optional https link). Others vote it up with an up-arrow button (one vote per household; tap again to take it back). Sorted by votes, with the suggestion form below the list. "Add to a day" picks a day and optional time.
 - **Travel** sub-tab: each household drives or flies. Driving: "driving from," "gets in," "heads home." Flying: "lands," "flies out." Dates, optional times, a note. Sorted by arrival. The sub-tab shows how many households haven't added travel.
@@ -80,7 +81,14 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
 - **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
-Trip name, house name, address, type of trip (see the look), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+Trip name, house name, address, type of trip (see the look), how you're eating dinner (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+
+### How you're eating dinner
+A trip setting, also on the Start a trip and copy-a-trip forms, for smaller groups that go to restaurants instead of cooking together:
+- **Mostly cooking at the house** (the default, and every older trip): dinners have makers, as above.
+- **Mostly eating out:** every night is a dinner out unless someone switches it to cooking. Groceries leaves the tab bar (Home links to it during the trip: "Picking up snacks or drinks?"), and the grocery card on Home is left out. Wording follows: "so reservations fit everyone" instead of "so the cooks can plan."
+- **A mix of both:** nights are cooking unless someone switches them to eating out.
+With eating out or a mix, Home's "Paid for something?" card has one-tap names (Uber, Dinner, Drinks, Coffee, Tickets) that fill in what it was and jump to the amount. The questionnaire's ideas step adds "Places to eat count too." Someone who booked a dinner out sees it on Home under "What you signed up for."
 
 ### Music
 The organizer collects song suggestions (for example with a Google Form), builds the playlists, and shares them shortly before the trip. Many groups use more than one music app.
@@ -138,9 +146,9 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
 
 ## Data (one trip = everything below scoped to that trip)
-- trip: name, house name, address, start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
+- trip: name, house name, address, type of trip, how you're eating dinner (cook, out or mix), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
-- dinners: date, makers, meal, drink
+- dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
 - items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)

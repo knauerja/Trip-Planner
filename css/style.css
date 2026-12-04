@@ -484,3 +484,9 @@ body[data-theme=city] .top::after{-webkit-mask:url("data:image/svg+xml;utf8,<svg
 /* "Something else" box on the questionnaire's packing question */
 .q .qown{display:flex;gap:8px;margin:4px 0 12px}
 .q .qown input{flex:1;min-width:0}
+/* Trips that mostly eat out: Groceries leaves the tab bar */
+body.mealsout #tabs a[data-v=groceries]{display:none}
+/* Dinner's Edit form: Cooking at the house / Eating out */
+.dinkind{display:flex;flex-wrap:wrap;gap:6px}
+/* "Paid for something?": one-tap names like Uber and Dinner */
+.qpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
