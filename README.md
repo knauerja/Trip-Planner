@@ -1,22 +1,48 @@
 # Trip Planner
 
-A free, open source planner for a group vacation in a shared rental house: meals, plans, packing, groceries, travel and money, all from one link. No accounts, no app to install.
+A free, open source planner for groups of friends and families who travel together: the annual reunion, the beach week, the cabin weekend. Pick the dates, pick the place, split the jobs and the money fairly, so the trip is about each other, not the logistics. All from one link. No accounts, no app to install.
+
+It started with a few close groups of friends (from growing up together, and from serving in the Peace Corps together) who plan a get-together every year. The goal is to help people get together, and keep the harmony once they're there.
 
 - **One link, no sign-in.** Start a trip and send the link to your group. Anyone with the link can see and edit it.
+- **From "where should we go?" to "who owes what."** Vote on dates and on places to stay, then plan meals, packing, groceries and plans, then settle up.
 - **Phone first.** Made for opening from a group text, with a link preview and an icon for your home screen.
-- **Households, not individuals.** Couples and families split costs as one unit, with a headcount for the cooks.
+- **Fits the trip.** A house, hotel, apartment or a friend's place. Cooking together or eating out. Costs split by household (couples and families pay as one) or by person.
 - **Money that adds up.** Split expenses evenly or by shares, see who owes who, pay with one tap (Venmo, Cash App, PayPal), and track the house rental in installments.
 
 ## What's in it
 
 | Screen | What it does |
 | --- | --- |
-| Home | Changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
-| Days | One card per day: who's arriving, what's planned, and who's making dinner. Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
+| Home | Before anything's booked: "When works?" (a dates poll) and "Where should we stay?" (a shortlist of places with prices per household and votes). Then it changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
+| Agenda | One card per day: who's arriving, what's planned, and dinner (who's cooking, or where you're eating out, plus breakfast and lunch on eating-out trips). Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
 | Packing | Two views: Our packing (your household's checklist, with packed checkboxes and items only your household sees) and Everyone's list (who's bringing what, by category, with a Needs someone filter) |
 | Groceries | One running list of what to buy, sorted automatically into store sections (Produce, Dairy & eggs, ...), checked off at the store. "I'm heading to the store" lets everyone add things while someone's shopping |
 | Money | Settle up (who pays whom, plus payment history), Expenses, and the House payment plan. Expenses can also be added in two taps from Home |
-| Trip setup | Dates, music, house info, households, edit PIN, copy a trip, backups |
+| Trip setup | Dates, where you're staying, type of trip (changes the banner), how you're eating, splitting by household or person, music, house info, households, edit PIN, copy a trip, backups |
+
+## How it works
+
+For the curious. In short: the website is just files, the trips live in a small online database, and the trip link is the key.
+
+**1. The website is plain files.** HTML, CSS and JavaScript, hosted for free on GitHub Pages. There's no app server and nothing to install. Every line is in this repository.
+
+**2. Trips live in a database, not on your phone.** That's how everyone in the group sees the same trip. The database is [Supabase](https://supabase.com) (hosted Postgres). Each trip is one row, and everything in it (dinners, packing items, expenses, votes) is a small JSON record tied to that trip.
+
+**3. The trip link is the key.** Every link ends in a long random code after a `#`, like `…/#k3Jd9x…`. It's 128 bits of randomness, far too many combinations to guess.
+- Browsers never send the part after `#` to the website's host, so GitHub never sees it.
+- The page sends the code straight to the database, which keeps only a SHA-256 fingerprint of it. Even someone looking inside the database can't rebuild the links.
+- The tables are locked. The page can only call a handful of database functions, like "get the trip with this code" or "save this record to the trip with this code." There is no "list all trips" function. This is enforced in the database itself ([`supabase/setup.sql`](supabase/setup.sql)), not just in the page.
+
+**4. No accounts.** Having the link is the access. A trip can also set an **edit PIN**: without it, people can look but not change anything, and the door code, wifi and address are hidden. The PIN is stored as a bcrypt hash, and five wrong tries lock it for 15 minutes.
+
+**5. Staying in sync.** Each phone checks for changes every few seconds. A save sends only the fields that changed, so two people editing at the same time don't undo each other.
+
+**6. What your phone keeps.** Only a few conveniences, in the browser's local storage: the list of trips you've opened (My Trips), which household you are on each trip, your PIN if you entered one, and whether you've done the welcome questions. Clear your browser and you lose the list, not the trip. Open the link again and you're back.
+
+**7. Starting trips is rate-limited** (by a fingerprint of the address it comes from, not the address itself), to slow down spam.
+
+**8. Tests run on every change.** GitHub checks the money math, the grocery and packing sorting, and that no secret key ever ends up in the code.
 
 ## Privacy and security
 
@@ -25,7 +51,8 @@ A free, open source planner for a group vacation in a shared rental house: meals
 - **The database stores only a fingerprint (hash) of each secret**, so the links can't be rebuilt from the database.
 - **Optional edit PIN.** Without it, people can look but not change anything, and the door code, wifi and address are hidden from them. Five wrong tries lock the PIN for 15 minutes.
 - **No analytics, ads, tracking or outside fonts.**
-- **Anyone with the link can see everything in the trip** (unless an edit PIN is on), so share it only with your group.
+- **Anyone with the link can see everything in the trip** (unless an edit PIN is on), so share it only with your group. Treat it like a house key.
+- **Trip contents aren't encrypted inside the database.** Whoever runs the Supabase project can technically read them. If you run your own copy (below), that's you.
 
 ## Run your own copy
 
