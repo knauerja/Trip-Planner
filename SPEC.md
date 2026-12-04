@@ -110,7 +110,7 @@ Opens the first time someone visits a trip on a device (bottom sheet, progress b
 4. Make a dinner: pick from nights with no makers, optional meal idea. Left out when every night has makers.
 5. Packing, one of:
    - **What can you bring:** tap unclaimed items on Everyone's list.
-   - **Bringing anything for the group?:** when Everyone's list is still empty (a new trip), a box to add things you're bringing, each shown below it with an × to undo. They go on Everyone's list already claimed by you. A hint under the box gives ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip. No tap-to-add suggestions, since what fits depends on the trip and on who's flying.
+   - **Bringing anything for the group?:** when Everyone's list is still empty (a new trip), a box to add things you're bringing, each shown below it with an × to undo. They go on Everyone's list already claimed by you, in a category guessed from the name (Fun & games, Kitchen items or House items, the last for anything it doesn't know), as long as the trip still has that category. A hint under the box gives ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip. No tap-to-add suggestions, since what fits depends on the trip and on who's flying.
    - Left out when everything on the list is already claimed.
 6. Ideas for things to do: up to three.
 7. How do you like to get paid: Venmo, Cash App, PayPal, Zelle, Apple Cash.

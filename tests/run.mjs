@@ -4,6 +4,7 @@ import { runAll } from './harness.js';
 import './money.test.js';
 import './config.test.js';
 import './grocery.test.js';
+import './packing.test.js';
 
 const results = await runAll();
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.pass ? '' : '\n      ' + r.error}`);

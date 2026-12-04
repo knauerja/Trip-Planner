@@ -123,3 +123,57 @@ export function guessSection(name) {
   }
   return best ? best.section : 'other';
 }
+
+// ---------- Packing categories ----------
+// The same kind of guess for things on the shared packing list, used when someone adds
+// something in the welcome questions. It picks one of the three starting categories, and
+// only if the trip still has that category (see guessPackGroup in js/app.js).
+// To teach it a word, add it below. Anything it doesn't know goes to House items.
+const PACK_WORDS = {
+  fun: `speaker game card puzzle toy ball frisbee football volleyball cornhole kite float noodle
+    surfboard paddleboard kayak snorkel bucket shovel sled ski snowboard bike tackle book
+    magazine guitar ukulele uno jenga domino chess checkers dice bubbles chalk crayon sticker
+    camera binoculars telescope projector karaoke tube raft scooter skateboard hammock`,
+  kitchen: `cooler knife spice coffee tea kettle blender pan pot skillet grill tongs spatula
+    thermos mug cup corkscrew foil ziploc tupperware container plate bowl utensil fork spoon
+    apron griddle crockpot smoker charcoal propane salt pepper oil sugar creamer filter`,
+  house: `charger cable cord battery flashlight lantern fan heater medicine bandaid sunscreen
+    towel blanket pillow sheet umbrella chair tent wagon sunshade canopy detergent soap
+    shampoo hairdryer iron broom vacuum crib highchair nightlight wipe diaper stroller hanger`,
+};
+// Anything with a space in it goes here.
+const PACK_PHRASES = {
+  fun: ['board game', 'card game', 'beach toy', 'lawn game', 'pool float', 'sand toy', 'yard game',
+    'fishing rod', 'fishing gear', 'boogie board', 'water gun', 'coloring book'],
+  kitchen: ['coffee maker', 'french press', 'cutting board', 'paper plate', 'plastic cup', 'solo cup',
+    'wine opener', 'bottle opener', 'water bottle', 'oven mitt', 'cast iron', 'instant pot', 'k cup',
+    'ziploc bag', 'zip lock bag', 'freezer bag'],
+  house: ['first aid', 'first aid kit', 'phone charger', 'power strip', 'extension cord', 'paper towel',
+    'toilet paper', 'trash bag', 'garbage bag', 'beach chair', 'beach umbrella', 'beach towel',
+    'beach wagon', 'bug spray', 'pack n play', 'white noise machine', 'baby monitor', 'hand warmer',
+    'laundry detergent', 'dish soap', 'car seat', 'hair dryer'],
+};
+const PACK_KNOWN = [];
+for (const [group, list] of Object.entries(PACK_WORDS))
+  for (const w of list.trim().split(/\s+/)) PACK_KNOWN.push({ group, words: [normalizeItem(w)] });
+for (const [group, list] of Object.entries(PACK_PHRASES))
+  for (const p of list) PACK_KNOWN.push({ group, words: normalizeItem(p).split(' ') });
+
+/**
+ * Guess which starting category a packing item belongs in: 'fun', 'kitchen' or 'house'.
+ * Same rule as groceries: the known word or phrase nearest the end of the name wins, and
+ * a longer phrase beats a shorter one ending in the same place. Unknown things: 'house'.
+ */
+export function guessPackGroup(name) {
+  const w = normalizeItem(name).split(' ').filter(Boolean);
+  let best = null;
+  for (const k of PACK_KNOWN) {
+    const n = k.words.length;
+    for (let i = 0; i + n <= w.length; i++) {
+      if (!k.words.every((x, j) => w[i + j] === x)) continue;
+      const end = i + n;
+      if (!best || end > best.end || (end === best.end && n > best.n)) best = { end, n, group: k.group };
+    }
+  }
+  return best ? best.group : 'house';
+}

@@ -28,7 +28,7 @@ function applyTheme(t){
   if(t==='beach')delete document.body.dataset.theme;else document.body.dataset.theme=t;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEME_BAR[t][matchMedia('(prefers-color-scheme: dark)').matches?1:0];
 }
-import { SECTIONS, SECTION_KEYS, guessSection, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
+import { SECTIONS, SECTION_KEYS, guessSection, guessPackGroup, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -438,6 +438,9 @@ const unclaimedPacking=()=>S.items.filter(x=>isShared(x)&&!whoArr(x).length).len
 function grouped(list){const order=[],m={};for(const x of list){const g=(x.group||'').trim()||'Other';if(!m[g]){m[g]=[];order.push(g)}m[g].push(x)}return order.map(g=>[g,m[g]])}
 const byCreated=(a,b)=>(a.createdAt||0)-(b.createdAt||0);
 const DEF_CATS=['Fun & games','Kitchen items','House items'];
+/** The packing category for a new item, guessed from its name (see js/grocery.js). Only one
+    of the starting categories, and only if the trip still has it; otherwise none. */
+function guessPackCat(name){const c={fun:DEF_CATS[0],kitchen:DEF_CATS[1],house:DEF_CATS[2]}[guessPackGroup(name)];return packCats().includes(c)?c:''}
 function packCats(){const base=Array.isArray(S.settings?.packGroups)&&S.settings.packGroups.length?S.settings.packGroups:DEF_CATS;const out=[...base];
   S.items.forEach(x=>{if(isShared(x)){const g=(x.group||'').trim()||'Other';if(!out.includes(g))out.push(g)}});return out}
 /* Packing has two views:
@@ -847,7 +850,7 @@ async function finishQ(){
   for(const id of Q.claims){const x=S.items.find(i=>i.id===id);if(!x)continue;const w=whoArr(x);if(!w.includes(m))await store.put('items',x.id,{...strip(x),who:[...w,m]})}
   {const have=new Set(S.items.filter(isShared).map(x=>normalizeItem(x.item)));
    for(const t of Q.adds){if(have.has(normalizeItem(t)))continue;have.add(normalizeItem(t));
-     await store.put('items',newId(),{item:t,kind:'packing',group:'',who:[m],got:false,addedBy:m,createdAt:Date.now()})}}
+     await store.put('items',newId(),{item:t,kind:'packing',group:guessPackCat(t),who:[m],got:false,addedBy:m,createdAt:Date.now()})}}
   for(const t of Q.ideas.map(t=>t.trim()).filter(Boolean))await store.put('ideas',newId(),{title:t,note:'',link:'',by:m,votes:[m],day:'',time:'',createdAt:Date.now()});
   Q=null;renderQ();render();
 }
