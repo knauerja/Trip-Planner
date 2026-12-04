@@ -492,3 +492,8 @@ body.mealsout #tabs a[data-v=groceries]{display:none}
 .qpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
 /* Breakfast and lunch on a day's card (trips that mostly eat out) */
 .slotrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* Places to stay */
+.place.gone{opacity:.55}
+.chip.booked{background:var(--gets);color:var(--card)}
+.checkrow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.checkrow input{width:20px;height:20px;margin:0}

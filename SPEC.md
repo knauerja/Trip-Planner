@@ -83,6 +83,15 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
 ### Trip setup
 Trip name, house name, address, type of trip (see the look), where you're staying, how you're eating dinner and splitting costs by (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
 
+### Picking a place to stay
+For a trip that hasn't booked anywhere yet. The Start a trip form has "We're still picking a place to stay"; an existing trip can turn it on from Trip setup ("Compare places to stay").
+- **While deciding,** Home opens (before the trip) with "Where should we stay?": the top three places and "Add a place", plus "See all" for the full list (#places).
+- **Each place:** name, listing link (Airbnb, VRBO, anything), total price, area, bedrooms, sleeps, notes, and who added it. The app shows the price per household (or per person) and per night when the dates are set. People type these in; the app doesn't read the listing.
+- **Voting:** each household gives a 👍 or 👎 (tap again to take it back). The names of who liked it show next to the buttons. Whoever adds a place likes it automatically. Best first: likes minus dislikes, then oldest. "No longer available" dims a place and moves it to the bottom; "Available again" undoes it. × removes it, with Undo.
+- **"We booked this one":** asks who booked it, the final total, check-in and checkout, and the address. Saving marks the place Booked, fills in the trip's place name, address and dates, adds the cost to the house payment plan (split evenly, paid by the booker) unless there's already one, ends deciding, and opens the payment plan.
+- After that, Trip setup links to the places the group compared.
+- Stored with the ideas (kind "place"), so older databases need no change.
+
 ### Where are you staying?
 A trip setting, also on the Start a trip and copy-a-trip forms: **A house or rental** (the default, and every older trip), **A hotel**, **An apartment**, or **With friends or family**. It only changes words:
 - The place-name box: "House" / "Hotel" / "Apartment" / "Staying with" (placeholder "e.g. Aunt Sue's"). On the forms it changes as soon as the choice does.
@@ -165,6 +174,8 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by; breakfast and lunch out (each: restaurant, time, link, booked by)
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
+- places to stay (saved with ideas, kind "place"): name, link, total price, area, bedrooms, sleeps, note, added by, votes (household → like or dislike), status (booked, no longer available)
+- trip settings also: still deciding (yes/no), the booked place
 - items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)
 - travel: household, mode, from, arrive date/time, depart date/time, note
 - expenses: item, amount, paid by, date, shares map, is house, installments, due dates
@@ -180,7 +191,7 @@ Changes from one person should show up for others within a few seconds (realtime
 - Rate-limit trip creation.
 
 ## Out of scope for version 1
-Bedroom assignments, receipts and photos, currencies other than USD, push notifications, native apps, pre-booking polls for dates or houses.
+Bedroom assignments, receipts and photos, currencies other than USD, push notifications, native apps, a poll for dates (next).
 
 ## Lessons from the prototype
 - `form.elements.item` is a built-in method, not the field named "item." Read fields with `querySelector('[name=item]')`.
