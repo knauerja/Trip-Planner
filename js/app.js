@@ -770,12 +770,24 @@ function vSetup(){
 let Q=null;
 const qSkipped=()=>{try{return localStorage.getItem(qKey())==='1'}catch(e){return false}};
 function maybeQuestionnaire(){if(Q||readOnly||qSkipped())return;if(!households().length||!tripDays().length)return;const a=S.travel.find(x=>x.id===me);if(me&&a&&a.onboarded)return;openQ()}
-function openQ(){const a=S.travel.find(x=>x.id===me)||{},p=profOf(me);Q={step:me?1:0,me,adults:p.adults??2,kids:p.kids??0,ages:p.ages||'',needs:p.needs||'',pay:{...(p.pay||{})},mode:a.mode||'drive',from:a.from||'',aDate:a.arriveDate||S.settings?.start||'',aTime:a.arriveTime||'',lDate:a.departDate||S.settings?.end||'',lTime:a.departTime||'',note:a.note||'',nights:[],meal:'',claims:[],ideas:['','','']};renderQ()}
-const QSTEPS=['who','crew','travel','dinner','items','ideas','pay'];
-function qSync(){if(!Q)return;const g=id=>$('#'+id);const map={qFrom:'from',qADate:'aDate',qATime:'aTime',qLDate:'lDate',qLTime:'lTime',qNote:'note',qMeal:'meal',qAd:'adults',qKd:'kids',qAges:'ages',qNeeds:'needs'};PAY.forEach(([k])=>{if(g('qp_'+k))Q.pay[k]=g('qp_'+k).value});for(const[k,v] of Object.entries(map))if(g(k))Q[v]=g(k).value;[0,1,2].forEach(i=>{if(g('qIdea'+i))Q.ideas[i]=g('qIdea'+i).value})}
+function openQ(){const a=S.travel.find(x=>x.id===me)||{},p=profOf(me);Q={step:me?1:0,me,adults:p.adults??2,kids:p.kids??0,ages:p.ages||'',needs:p.needs||'',pay:{...(p.pay||{})},mode:a.mode||'drive',from:a.from||'',aDate:a.arriveDate||S.settings?.start||'',aTime:a.arriveTime||'',lDate:a.departDate||S.settings?.end||'',lTime:a.departTime||'',note:a.note||'',nights:[],meal:'',claims:[],adds:[],ideas:['','','']};Q.steps=qSteps();Q.step=me?1:0;renderQ()}
+/* Which questions to ask. Steps with nothing to do are left out: no dinner question when
+   every night has makers, and no packing question when everything is claimed. If the
+   packing list is still empty (a brand-new trip), the packing question asks what the group
+   should bring instead: a box to add what you're bringing. */
+function qSteps(){
+  const st=['who','crew','travel'];
+  if(tripDays().slice(0,-1).some(d=>!(S.dinners.find(x=>x.id===d)||{}).chef))st.push('dinner');
+  const shared=S.items.filter(isShared);
+  if(shared.some(x=>!whoArr(x).length))st.push('items');else if(!shared.length)st.push('suggest');
+  return [...st,'ideas','pay'];
+}
+function qSync(){if(!Q)return;const g=id=>$('#'+id);const map={qFrom:'from',qADate:'aDate',qATime:'aTime',qLDate:'lDate',qLTime:'lTime',qNote:'note',qMeal:'meal',qAd:'adults',qKd:'kids',qAges:'ages',qNeeds:'needs'};PAY.forEach(([k])=>{if(g('qp_'+k))Q.pay[k]=g('qp_'+k).value});for(const[k,v] of Object.entries(map))if(g(k))Q[v]=g(k).value;[0,1,2].forEach(i=>{if(g('qIdea'+i))Q.ideas[i]=g('qIdea'+i).value});
+  // Something typed in the packing box but not added yet still counts.
+  {const v=g('qOwn')?.value.trim();if(v&&!Q.adds.some(t=>normalizeItem(t)===normalizeItem(v)))Q.adds.push(v)}}
 function renderQ(){
   const w=$('#qwrap');if(!Q){w.innerHTML='';document.body.style.overflow='';return}
-  document.body.style.overflow='hidden';const s=QSTEPS[Q.step],name=S.settings?.name||'the trip';let b='';
+  document.body.style.overflow='hidden';const s=Q.steps[Q.step],name=S.settings?.name||'the trip';let b='';
   if(s==='who')b=`<h2>Welcome to ${esc(name)}</h2><p class="lead">A few quick questions so the plan fills itself in. About two minutes. First, which household are you?</p><div class="pick">${households().map(c=>`<button data-act="qme" data-id="${esc(c.id)}" class="${Q.me===c.id?'on':''}">${esc(c.name)}</button>`).join('')}</div>`;
   if(s==='crew')b=`<h2>Who's coming?</h2><p class="lead">Helps the cooks plan, and flags kid tickets, cribs and car seats.</p><div class="grid"><div class="two"><label>Adults<input id="qAd" type="number" min="0" max="20" inputmode="numeric" value="${esc(Q.adults)}"></label><label>Kids<input id="qKd" type="number" min="0" max="20" inputmode="numeric" value="${esc(Q.kids)}"></label></div><label>Kids' ages <span class="hint">optional</span><input id="qAges" placeholder="e.g. 3, 7" value="${esc(Q.ages)}"></label><label>Any food needs? <span class="hint">allergies or things you don't eat</span><input id="qNeeds" placeholder="Allergies or diets, if any" value="${esc(Q.needs)}"></label></div>`;
   if(s==='travel')b=`<h2>How are you getting there?</h2><p class="lead">So everyone knows when to expect you.</p><div class="pick"><button data-act="qmode" data-m="drive" class="${Q.mode==='drive'?'on':''}">Driving</button><button data-act="qmode" data-m="fly" class="${Q.mode==='fly'?'on':''}">Flying</button></div><div class="grid">${Q.mode==='drive'?`<label>Driving from<input id="qFrom" placeholder="City or town" value="${esc(Q.from)}"></label>`:''}<div class="two"><label>${Q.mode==='fly'?'Landing':'Getting in'}<input id="qADate" type="date" value="${esc(Q.aDate)}"></label><label>Around what time?<input id="qATime" type="time" value="${esc(Q.aTime)}"></label><label>${Q.mode==='fly'?'Flying out':'Heading home'}<input id="qLDate" type="date" value="${esc(Q.lDate)}"></label><label>Time<input id="qLTime" type="time" value="${esc(Q.lTime)}"></label></div><label>Anything else? <span class="hint">optional</span><input id="qNote" placeholder="Anything to share" value="${esc(Q.note)}"></label></div>`;
@@ -783,10 +795,11 @@ function renderQ(){
     b=`<h2>Want to make a dinner?</h2><p class="lead">${open.length?'These nights still need makers. Pick one, or skip this.':'Every night already has makers. Nice. Skip ahead.'}</p><div class="pick">${open.map(d=>`<button data-act="qnight" data-d="${d}" class="${Q.nights.includes(d)?'on':''}">${fmtDay(d)}</button>`).join('')}</div>${open.length?`<label>What might you make? <span class="hint">optional</span><input id="qMeal" placeholder="Meal idea, if you have one" value="${esc(Q.meal)}"></label>`:''}`}
   if(s==='items'){const items=S.items.filter(x=>isShared(x)&&!whoArr(x).length);const groups=grouped(items);
     b=`<h2>What can you bring?</h2><p class="lead">${items.length?'Nobody has claimed these yet. Tap anything you can cover.':'Everything is already claimed. You can add more later under Packing.'}</p>${groups.map(([g,its])=>`<div class="gh">${esc(g)}</div><div class="pick">${its.map(x=>`<button data-act="qclaim" data-id="${esc(x.id)}" class="${Q.claims.includes(x.id)?'on':''}">${esc(x.item)}</button>`).join('')}</div>`).join('')}`}
+  if(s==='suggest')b=`<h2>Bringing anything for the group?</h2><p class="lead">The shared packing list is empty so far. Add anything you're bringing for everyone, and it goes on Everyone's list with your name on it.</p><form class="qown" id="qOwnF"><input id="qOwn" placeholder="Something you're bringing" aria-label="Something you're bringing" maxlength="80"><button class="b ghost">Add</button></form><p class="hint">Ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip.</p>${Q.adds.length?`<div class="pick">${Q.adds.map((t,i)=>`<button class="on" data-act="qadd" data-i="${i}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('')}</div>`:''}`;
   if(s==='pay')b=`<h2>How do you like to get paid?</h2><p class="lead">When someone owes you, they'll get a button that opens the app with the amount filled in. Add any you use.</p><div class="two">${PAY.map(([k,l,ph])=>`<label>${l}<input id="qp_${k}" value="${esc(Q.pay[k]||'')}" placeholder="${ph}"></label>`).join('')}</div>`;
   if(s==='ideas')b=`<h2>Any ideas for things to do?</h2><p class="lead">They go on the Ideas board, where everyone can vote them up. Leave blank if nothing comes to mind.</p><div class="grid">${[0,1,2].map(i=>`<input id="qIdea${i}" value="${esc(Q.ideas[i])}" aria-label="Idea ${i+1}">`).join('')}</div>`;
-  const last=Q.step===QSTEPS.length-1;
-  w.innerHTML=`<div class="qback" role="dialog" aria-modal="true" aria-label="Trip questionnaire"><div class="q"><div class="prog">${QSTEPS.map((_,i)=>`<i class="${i<=Q.step?'on':''}"></i>`).join('')}</div>${b}<div class="foot"><button class="skip" data-act="qskip">${s==='who'?'Skip for now':'Finish later'}</button><div class="bar" style="margin:0">${Q.step>0?'<button class="b ghost" data-act="qback">Back</button>':''}<button class="b" data-act="${last?'qdone':'qnext'}" ${s==='who'&&!Q.me?'disabled':''}>${last?'Done':'Next'}</button></div></div></div></div>`;
+  const last=Q.step===Q.steps.length-1;
+  w.innerHTML=`<div class="qback" role="dialog" aria-modal="true" aria-label="Trip questionnaire"><div class="q"><div class="prog">${Q.steps.map((_,i)=>`<i class="${i<=Q.step?'on':''}"></i>`).join('')}</div>${b}<div class="foot"><button class="skip" data-act="qskip">${s==='who'?'Skip for now':'Finish later'}</button><div class="bar" style="margin:0">${Q.step>0?'<button class="b ghost" data-act="qback">Back</button>':''}<button class="b" data-act="${last?'qdone':'qnext'}" ${s==='who'&&!Q.me?'disabled':''}>${last?'Done':'Next'}</button></div></div></div></div>`;
   w.querySelector('.q').scrollTop=0;
 }
 async function finishQ(){
@@ -797,6 +810,9 @@ async function finishQ(){
   {const old=profOf(m);await store.put('profiles',m,{...strip(old),adults:Math.max(0,Number(Q.adults)||0),kids:Math.max(0,Number(Q.kids)||0),ages:String(Q.ages).trim(),needs:String(Q.needs).trim(),pay:Object.fromEntries(PAY.map(([k])=>[k,String(Q.pay[k]||'').trim()]))})}
   for(const d of Q.nights){const r=S.dinners.find(x=>x.id===d)||{};if(r.chef)continue;await store.put('dinners',d,{dinner:r.dinner||Q.meal.trim(),drink:r.drink||'',plan:r.plan||'',chef:m})}
   for(const id of Q.claims){const x=S.items.find(i=>i.id===id);if(!x)continue;const w=whoArr(x);if(!w.includes(m))await store.put('items',x.id,{...strip(x),who:[...w,m]})}
+  {const have=new Set(S.items.filter(isShared).map(x=>normalizeItem(x.item)));
+   for(const t of Q.adds){if(have.has(normalizeItem(t)))continue;have.add(normalizeItem(t));
+     await store.put('items',newId(),{item:t,kind:'packing',group:'',who:[m],got:false,addedBy:m,createdAt:Date.now()})}}
   for(const t of Q.ideas.map(t=>t.trim()).filter(Boolean))await store.put('ideas',newId(),{title:t,note:'',link:'',by:m,votes:[m],day:'',time:'',createdAt:Date.now()});
   Q=null;renderQ();render();
 }
@@ -898,7 +914,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='qmode'){qSync();Q.mode=b.dataset.m;renderQ()}
   else if(a==='qnight'){qSync();const d=b.dataset.d;Q.nights=Q.nights.includes(d)?Q.nights.filter(x=>x!==d):[...Q.nights,d];renderQ()}
   else if(a==='qclaim'){const id=b.dataset.id;Q.claims=Q.claims.includes(id)?Q.claims.filter(x=>x!==id):[...Q.claims,id];b.classList.toggle('on')}
-  else if(a==='qnext'){qSync();if(Q.step===0&&!Q.me)return;Q.step++;renderQ()}
+  else if(a==='qadd'){qSync();Q.adds.splice(Number(b.dataset.i),1);renderQ()}
+  else if(a==='qnext'){qSync();if(Q.steps[Q.step]==='who'&&!Q.me)return;Q.step++;renderQ()}
   else if(a==='qback'){qSync();Q.step--;renderQ()}
   else if(a==='qskip'){qSync();if(Q.me&&Q.step>0){await finishQ();return}try{localStorage.setItem(qKey(),'1')}catch(e){}Q=null;renderQ()}
   else if(a==='qdone'){b.disabled=true;b.textContent='Saving…';await finishQ()}
@@ -922,6 +939,9 @@ const amtCheck=(el,ex)=>{el.setCustomValidity('Enter an amount like '+ex);el.rep
 document.addEventListener('submit',async ev=>{
   if(ev.target.id==='newtrip'||ev.target.id==='openlink')return;
   ev.preventDefault();const f=ev.target;
+  // The add box on the questionnaire's "Bringing anything" question.
+  if(f.id==='qOwnF'){const v=$('#qOwn').value.trim();if(!v||!Q)return;qSync();
+    if(!Q.adds.some(t=>normalizeItem(t)===normalizeItem(v)))Q.adds.push(v);renderQ();$('#qOwn')?.focus();return}
   // Submitting by pressing Enter leaves the cursor in the form, which would hold off screen updates.
   if(f.contains(document.activeElement))document.activeElement.blur();
   if(f.id==='ef'){syncDraft();const amt=parseAmt(draft.amount);if(!amt)return amtCheck($('#fAmt'),'125.50');

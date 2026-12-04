@@ -35,7 +35,7 @@ Changes with the trip's dates, so the most useful things are on top at each stag
   - **The group still needs:** nights without makers (with "We'll make it"), packing items nobody's bringing (first five, with "I'll bring it"), households that haven't added travel.
   - **What you signed up for:** their dinner nights (with headcount and food needs), what they're bringing, their travel.
   - **Your crew** (editable) and **House info**.
-- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (with Copy buttons); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and a button for the list; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
+- **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (Copy buttons for wifi; the door code has none, since it's typed on a keypad); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and a button for the list; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
 - **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
 - **"Paid for something?" (every phase):** what, amount, Add. Paid by this household, split evenly across all households, with a confirmation ("Added Kayak rental, $120.00, split evenly"). "More options" opens the full expense form.
 
@@ -99,10 +99,15 @@ Opens the first time someone visits a trip on a device (bottom sheet, progress b
 1. Which household are you?
 2. Who's coming: adults, kids, kids' ages, food needs.
 3. Getting there: driving or flying, times, note.
-4. Make a dinner: pick from nights with no makers, optional meal idea.
-5. What can you bring: tap unclaimed packing items.
+4. Make a dinner: pick from nights with no makers, optional meal idea. Left out when every night has makers.
+5. Packing, one of:
+   - **What can you bring:** tap unclaimed items on Everyone's list.
+   - **Bringing anything for the group?:** when Everyone's list is still empty (a new trip), a box to add things you're bringing, each shown below it with an × to undo. They go on Everyone's list already claimed by you. A hint under the box gives ideas: Bluetooth speaker, card games, board games, first aid kit, phone chargers, power strip. No tap-to-add suggestions, since what fits depends on the trip and on who's flying.
+   - Left out when everything on the list is already claimed.
 6. Ideas for things to do: up to three.
 7. How do you like to get paid: Venmo, Cash App, PayPal, Zelle, Apple Cash.
+
+The progress dots count only the steps this person will see. Steps are chosen when the questionnaire opens.
 
 Everything saves into the matching screens. A household that finished it isn't asked again.
 

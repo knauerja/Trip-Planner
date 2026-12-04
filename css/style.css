@@ -481,3 +481,6 @@ body[data-theme=city] .top::after{-webkit-mask:url("data:image/svg+xml;utf8,<svg
           mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 30' preserveAspectRatio='none'><path d='M0 17 H360 V30 H0Z'/></svg>") 0 0/100% 100% no-repeat}
 /* The daytime sky is bright, so the white lettering gets a soft shadow to stay readable. */
 @media (prefers-color-scheme:light){body[data-theme=city] .top h1,body[data-theme=city] .top p{text-shadow:0 1px 8px #12345a55}body[data-theme=city] .setup{background:#ffffff38}}
+/* "Something else" box on the questionnaire's packing question */
+.q .qown{display:flex;gap:8px;margin:4px 0 12px}
+.q .qown input{flex:1;min-width:0}
