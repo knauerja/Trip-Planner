@@ -81,7 +81,13 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
 - **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
-Trip name, house name, address, type of trip (see the look), how you're eating dinner (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+Trip name, house name, address, type of trip (see the look), how you're eating dinner and splitting costs by (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."
+
+### Splitting costs by: households or people
+A trip setting, also on the Start a trip and copy-a-trip forms:
+- **Households** (the default, and every older trip): each couple or family pays together. The app says "household" ("Which household are you?", "Our packing", "We'll make it").
+- **Person:** everyone pays their own way, like four friends on a weekend. The math is the same; only the words change ("Who are you?", "Pick your name", "My packing", "Just for me", "I'll make it", "Each person pays", "People" in Trip setup). Each person counts as one adult, so the adults and kids questions are skipped: the welcome questionnaire asks only "Any food needs?", the Home card is "About you" without the People row, and there's no "Say who's coming" to-do.
+The Start a trip form asks this first, then "Who's going" with one name per household or person.
 
 ### How you're eating dinner
 A trip setting, also on the Start a trip and copy-a-trip forms, for smaller groups that go to restaurants instead of cooking together:
@@ -146,7 +152,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 - Only build links from handles that match a safe pattern (letters, digits, `_`, `-`). Strip a leading `@` or `$` or a pasted full URL.
 
 ## Data (one trip = everything below scoped to that trip)
-- trip: name, house name, address, type of trip, how you're eating dinner (cook, out or mix), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
+- trip: name, house name, address, type of trip, how you're eating dinner (cook, out or mix), splitting costs by (household or person), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
 - dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by; breakfast and lunch out (each: restaurant, time, link, booked by)
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
