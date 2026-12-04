@@ -849,7 +849,7 @@ function expenseForm(){
   <label>Date<input id="fDate" type="date" value="${esc(draft.date)}"></label></div>
   <div class="shares"><div style="font-weight:600;font-size:14px">How should it be split?</div>
   <div class="seg" role="group" aria-label="How to split"><button type="button" data-act="mode" data-m="even" class="${draft.mode==='even'?'on':''}">Split evenly</button><button type="button" data-act="mode" data-m="custom" class="${draft.mode==='custom'?'on':''}">Custom split</button></div>
-  ${draft.mode==='custom'?'<div class="hint">Use 0 for anyone who sat out, or add a share for each extra ticket (like an older kid).</div>':''}
+  ${draft.mode==='custom'?'<div class="hint">Starts with just whoever paid. Tap + for each '+HH('household','person')+' sharing it, and again for extra tickets (like an older kid).</div>':''}
   <div id="shareRows">${sharesHtml()}</div>
   ${draft.mode==='custom'?'<div class="bar"><button type="button" class="b ghost small" data-act="allone">Reset to 1 each</button></div>':''}</div>
   <div class="bar" style="margin:0"><button class="b" type="submit">${editing?'Save changes':draft.house?'Add the '+ST().lower+' cost':'Add expense'}</button><button type="button" class="b ghost" data-act="cancel">Cancel</button></div></form>`;
@@ -1172,7 +1172,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='cancel'){draft=null;editing=null;render()}
   else if(a==='sh'){syncDraft();const id=b.dataset.id;draft.shares[id]=Math.max(0,Math.min(20,(draft.shares[id]||0)+Number(b.dataset.d)));rerenderShares()}
   else if(a==='allone'){syncDraft();households().forEach(c=>draft.shares[c.id]=1);rerenderShares()}
-  else if(a==='mode'){syncDraft();draft.mode=b.dataset.m;if(draft.mode==='custom'&&!households().some(c=>draft.shares[c.id]>0))households().forEach(c=>draft.shares[c.id]=1);render()}
+  // Switching to a custom split starts with only the payer at 1, so you add who's sharing it.
+  else if(a==='mode'){syncDraft();const was=draft.mode;draft.mode=b.dataset.m;if(draft.mode==='custom'&&was!=='custom')households().forEach(c=>draft.shares[c.id]=c.id===draft.paidBy?1:0);render()}
   else if(a==='del'){await removeWithUndo(b.dataset.col,[b.dataset.id])}
   else if(a==='markpaid'){b.disabled=true;b.textContent='Saving…';await store.put('payments',newId(),{from:b.dataset.f,to:b.dataset.t,amount:Number(b.dataset.a),date:today(),note:'Settled up',createdAt:Date.now()})}
   else if(a==='editday'){editDay=b.dataset.d;editKind=null;render();($('#dChef')||$('#dPlace'))?.focus()}
