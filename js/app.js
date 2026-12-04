@@ -17,9 +17,9 @@ const themeOptions=cur=>THEMES.map(([v,l])=>`<option value="${v}"${v===cur?' sel
 /* How the group eats dinner. 'cook' (the default): each night has makers who cook at the house.
    'out': each night is a restaurant plan (place, time, link, who booked it), and Groceries
    leaves the tab bar. 'mix': each night can be either; the dinner's Edit form has a switch. */
-const MEALS=[['cook','Mostly cooking at the house'],['out','Mostly eating out'],['mix','A mix of both']];
+const MEALS=[['cook','Mostly cooking in'],['out','Mostly eating out'],['mix','A mix of both']];
 const mealsOf=s=>['out','mix'].includes(s?.meals)?s.meals:'cook';
-const mealsPicker=(id,cur)=>`<label>How are you eating dinner? <span class="hint">cooking at the house, eating out, or both</span><select id="${id}">${MEALS.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}</select></label>`;
+const mealsPicker=(id,cur)=>`<label>How are you eating dinner? <span class="hint">cooking in, eating out, or both</span><select id="${id}">${MEALS.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('')}</select></label>`;
 /* Who splits costs: 'household' (the default: a couple or family pays together) or 'person'
    (everyone pays their own way, like four friends on a weekend). Same math either way; it
    changes the words ("Which household are you?" or "Who are you?") and, for people, skips
@@ -27,6 +27,21 @@ const mealsPicker=(id,cur)=>`<label>How are you eating dinner? <span class="hint
 const byPerson=()=>S.settings?.splitBy==='person';
 const HH=(household,person)=>byPerson()?person:household;
 const splitPicker=(id,cur)=>`<label>Splitting costs by<select id="${id}"><option value="household"${cur!=='person'?' selected':''}>Households: each couple or family pays together</option><option value="person"${cur==='person'?' selected':''}>Person: everyone pays their own way</option></select></label>`;
+/* Where the group is staying. Only changes words: "House info" or "Hotel info", the Money
+   tab for the lodging cost, the door code label, and so on. 'house' is the default. */
+const STAYS={
+  house:{label:'A house or rental',noun:'House',lower:'house',field:'House',name:'House or rental name',item:'House rental',
+    code:'Door code',codePh:'Door or lockbox code',notes:'house rules, trash day, checkout chores'},
+  hotel:{label:'A hotel',noun:'Hotel',lower:'hotel',field:'Hotel',name:'Hotel name',item:'Hotel',
+    code:'Room number',codePh:'e.g. 412',notes:'parking, breakfast hours, front desk number'},
+  apartment:{label:'An apartment',noun:'Apartment',lower:'apartment',field:'Apartment',name:'Apartment or building name',item:'Apartment rental',
+    code:'Door or building code',codePh:'Door, buzzer or lockbox code',notes:'buzzer, trash and recycling, checkout chores'},
+  friends:{label:'With friends or family',noun:'Place',lower:'place',field:'Staying with',name:"e.g. Aunt Sue's",item:'Place to stay',
+    code:'Door code',codePh:'Door or garage code',notes:'house rules, parking, anything the hosts asked'},
+};
+const stayOf=s=>STAYS[s?.stay]?s.stay:'house';
+const ST=()=>STAYS[stayOf(S.settings)];
+const stayPicker=(id,cur)=>`<label>Where are you staying?<select id="${id}" data-stay="1">${Object.entries(STAYS).map(([v,x])=>`<option value="${v}"${v===cur?' selected':''}>${x.label}</option>`).join('')}</select></label>`;
 const themePicker=(id,cur)=>`<label>Type of trip <span class="hint">changes the banner picture and colors</span><select id="${id}">${themeOptions(cur)}</select></label>`;
 // The browser bar color on phones follows the banner's sky.
 const THEME_BAR={beach:['#0e6e6e','#0e6e6e'],winter:['#c9dcea','#0f2236'],summer:['#7a3f2c','#2c2030'],city:['#2c6cbd','#12142a']};
@@ -104,7 +119,7 @@ function askIfSent(){
   t.onclick=async e=>{const a=e.target.closest('[data-sent]');if(!a)return;t.classList.remove('show');
     if(a.dataset.sent!=='yes')return;
     const id=newId();
-    try{await store.put('payments',id,{from:q.from,to:q.to,amount:q.amt,date:today(),note:q.house?'House':'Settled up',...(q.house?{house:true}:{}),createdAt:Date.now()});
+    try{await store.put('payments',id,{from:q.from,to:q.to,amount:q.amt,date:today(),note:q.house?ST().noun:'Settled up',...(q.house?{house:true}:{}),createdAt:Date.now()});
       showUndo(`Marked ${money(q.amt)} to ${nameOf(q.to)} as paid`,async()=>{await store.del('payments',id);render()})}
     catch(err){alertNote('That didn\'t save. Tap "Mark as paid" to try again.')}};
 }
@@ -122,7 +137,7 @@ const expTotal=()=>S.expenses.filter(e=>ids().includes(e.paidBy)&&ids().some(i=>
 function banner(){
   let h=updateNote();
   if(practice)h+='<div class="note">Practice mode: this trip is saved only in this browser on this device. Nobody else can see it yet.</div>';
-  if(readOnly)h+=`<div class="note"><b>View only.</b> ${pinState==='locked'?'Too many wrong PINs. Try again in 15 minutes.':'This trip has an edit PIN. Enter it to make changes and see the house info.'}${pinState==='locked'?'':'<form id="pinf" class="add" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Edit PIN" aria-label="Edit PIN" required><button class="b small" type="submit">Unlock</button></form>'}</div>`;
+  if(readOnly)h+=`<div class="note"><b>View only.</b> ${pinState==='locked'?'Too many wrong PINs. Try again in 15 minutes.':'This trip has an edit PIN. Enter it to make changes and see the '+ST().lower+' info.'}${pinState==='locked'?'':'<form id="pinf" class="add" style="grid-template-columns:minmax(0,1fr) auto;margin:8px 0 0"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="Edit PIN" aria-label="Edit PIN" required><button class="b small" type="submit">Unlock</button></form>'}</div>`;
   if(S.stale)h+='<div class="note warn">Can\'t reach the shared trip right now. What you see may be out of date.</div>';
   return h;
 }
@@ -142,10 +157,10 @@ function linkify(text){
     return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label.length>40?label.slice(0,38)+'…':label)}</a>${esc(tail)}`;
   }).join('');
 }
-function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">House info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
+function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">'+ST().noun+' info is hidden until you enter the edit PIN.</p>';const hi=S.settings?.houseInfo||{},s0=S.settings||{};const rows=[];
   const add=(k,v,copy,links)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd${links?' class="notes"':''}>${links?linkify(v):esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
-  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add('Door code',hi.code);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes,false,true);
-  return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No house info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
+  add('Address',s0.address,true);add('Check-in',hi.checkin);add('Checkout',hi.checkout);add(ST().code,hi.code);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw,true);add('Parking',hi.parking);add('Good to know',hi.notes,false,true);
+  return rows.length?`<div class="mcard"><dl class="kv">${rows.join('')}</dl></div>`:`<p class="empty">No ${ST().lower} info yet.${readOnly?'':' <a href="#setup">Add it in Trip setup</a>.'}</p>`}
 /* ---------- Home: changes with the calendar ----------
    Before the trip: "Getting ready"  (countdown, your to-dos, what the group still needs)
    During the trip: "Today"          (door code and wifi, tonight's dinner, today's plans, groceries)
@@ -206,11 +221,11 @@ function moneyCards(showEven){
     const r=H.rows.find(x=>x.c.id===me);
     if(r){const k=r.inst.findIndex(x=>x.owed>0.005);
       if(k>=0){any=true;const d=H.dates[k],late=d&&d<today();
-        h+=card(`<div class="m">House · ${esc(H.names[k])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:''}</div><div class="big ${late?'neg':''}">${money(r.inst[k].owed)} to ${esc(nameOf(H.host))}</div>${payLinks(H.host,r.inst[k].owed,trip+' house')}${readOnly?'':`<button class="b ghost small" data-act="hpay" data-c="${esc(me)}" data-a="${r.inst[k].owed}" style="margin-top:8px">Mark as paid</button>`}`);
-      }else if(showEven)h+=card('<div class="m">House</div><div class="t pos">Paid in full</div>');}
+        h+=card(`<div class="m">${ST().noun} · ${esc(H.names[k])}${d?` · ${late?'was due':'due'} ${fmtDay(d)}`:''}</div><div class="big ${late?'neg':''}">${money(r.inst[k].owed)} to ${esc(nameOf(H.host))}</div>${payLinks(H.host,r.inst[k].owed,trip+' '+ST().lower)}${readOnly?'':`<button class="b ghost small" data-act="hpay" data-c="${esc(me)}" data-a="${r.inst[k].owed}" style="margin-top:8px">Mark as paid</button>`}`);
+      }else if(showEven)h+=card('<div class="m">'+ST().noun+'</div><div class="t pos">Paid in full</div>');}
   }
   if(H&&H.host===me){const left=H.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);
-    if(left>0.005||showEven){any=true;h+=card(`<div class="m">House · you booked it</div><div class="big">${left>0.005?money(left)+' still coming back to you':'Everyone has paid you back'}</div><a href="#house">See who's paid</a>`)}}
+    if(left>0.005||showEven){any=true;h+=card(`<div class="m">${ST().noun} · you booked it</div><div class="big">${left>0.005?money(left)+' still coming back to you':'Everyone has paid you back'}</div><a href="#house">See who's paid</a>`)}}
   const k=calcEx(),list=method==='purchase'?k.pairs:k.fewest;
   for(const x of list.filter(x=>x.from===me)){any=true;
     h+=card(`<div class="m">Trip expenses</div><div class="big neg">${money(x.amt)} to ${esc(nameOf(x.to))}</div>${payLinks(x.to,x.amt,trip+' expenses')}${readOnly?'':`<button class="b ghost small" data-act="markpaid" data-f="${esc(me)}" data-t="${esc(x.to)}" data-a="${x.amt}" style="margin-top:8px">Mark as paid</button>`}`)}
@@ -275,8 +290,8 @@ function houseQuick(){
   const hi=S.settings?.houseInfo||{},rows=[];
   // The door code is typed on a keypad, so it gets no Copy button.
   const add=(k,v,copy=true)=>{if(String(v||'').trim())rows.push(`<dt>${k}</dt><dd>${esc(v)}${copy?`<button class="copy" data-act="copy" data-v="${esc(v)}">Copy</button>`:''}</dd>`)};
-  add('Door code',hi.code,false);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw);
-  return rows.length?card(`<dl class="kv">${rows.join('')}</dl><a href="#houseinfo" data-act="jumphouse" style="display:inline-block;margin-top:6px">All house info</a>`):'';
+  add(ST().code,hi.code,false);add('Wifi',hi.wifi);add('Wifi password',hi.wifiPw);
+  return rows.length?card(`<dl class="kv">${rows.join('')}</dl><a href="#houseinfo" data-act="jumphouse" style="display:inline-block;margin-top:6px">All ${ST().lower} info</a>`):'';
 }
 
 /** During the trip: tonight's dinner (and tomorrow's, as a heads-up). */
@@ -335,7 +350,7 @@ function crewSection(){
 }
 
 function houseSection(){
-  return `<div class="sec" id="houseinfo"><h2>House info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
+  return `<div class="sec" id="houseinfo"><h2>${ST().noun} info</h2>${readOnly?'':'<a href="#setup">Edit</a>'}</div>`+houseInfoHtml();
 }
 
 function vMine(){
@@ -439,7 +454,7 @@ function dinnerBlock(ds){
   if(editDay===ds&&!readOnly){
     const k=editKind||(out?'out':'cook');
     // The cooking / eating-out switch shows when the trip eats out at all, or this night already is.
-    const sw=mode!=='cook'||out?`<div class="dinkind" role="group" aria-label="Dinner plan">${[['cook','Cooking at the house'],['out','Eating out']].map(([v,l])=>`<button type="button" class="b small${k===v?'':' ghost'}" aria-pressed="${k===v}" data-act="dinkind" data-k="${v}">${l}</button>`).join('')}</div>`:'';
+    const sw=mode!=='cook'||out?`<div class="dinkind" role="group" aria-label="Dinner plan">${[['cook','Cooking in'],['out','Eating out']].map(([v,l])=>`<button type="button" class="b small${k===v?'':' ghost'}" aria-pressed="${k===v}" data-act="dinkind" data-k="${v}">${l}</button>`).join('')}</div>`:'';
     const fields=k==='out'
       ?`<label>Restaurant<input id="dPlace" placeholder="Where are you eating?" value="${esc(r.place||'')}" maxlength="80"></label><div class="two"><label>Time <span class="hint">optional</span><input id="dTime" type="time" value="${esc(r.time||'')}"></label><label>Booked by<select id="dBooked"><option value="">Not booked yet</option>${optsHouseholds(r.booked||'')}</select></label></div><label>Reservation or menu link <span class="hint">optional</span><input id="dLink" inputmode="url" placeholder="https://" value="${esc(r.link||'')}"></label>`
       :`<label>Makers<select id="dChef">${makerOpts(r.chef||'')}</select></label><label>Meal<input id="dDinner" placeholder="What's for dinner?" value="${esc(r.dinner||'')}"></label><label>Fun drink<input id="dDrink" placeholder="A drink to go with it" value="${esc(r.drink||'')}"></label>`;
@@ -571,6 +586,13 @@ document.addEventListener('submit',async ev=>{
   const msg=`Added ${what}, ${money(amt)}, split evenly.`;
   if(receipt){runReceipt=null;receiptMsg=msg}else homeExpAdded=msg;
   render();
+});
+document.addEventListener('change',ev=>{
+  const sel=ev.target;if(!sel.dataset?.stay)return;
+  const x=STAYS[sel.value]||STAYS.house,pre=sel.id.replace('Stay','');
+  const label=$('#'+pre+'PlaceL'),box=$('#'+pre+'Place');
+  if(label)label.textContent=pre==='t'||x.field==='Staying with'?x.field:x.noun+' name';
+  if(box)box.placeholder=x.name;
 });
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
@@ -716,14 +738,14 @@ function travelList(){
 }
 
 /* ---------- Money ---------- */
-const moneyNav=()=>`<nav class="moneynav" aria-label="Money"><a href="#balances" class="${view==='balances'?'on':''}">Settle up</a><a href="#expenses" class="${view==='expenses'?'on':''}">Expenses</a><a href="#house" class="${view==='house'?'on':''}">House</a></nav>`;
+const moneyNav=()=>`<nav class="moneynav" aria-label="Money"><a href="#balances" class="${view==='balances'?'on':''}">Settle up</a><a href="#expenses" class="${view==='expenses'?'on':''}">Expenses</a><a href="#house" class="${view==='house'?'on':''}">${ST().noun}</a></nav>`;
 function vBalances(){
   const k=calcEx(),cs=households();let h=banner()+moneyNav();
   if(!cs.length)return h+'<a class="b" href="#setup">'+HH('Add households','Add people')+'</a>';
   const list=method==='purchase'?k.pairs:k.fewest;
   if(k.unsplit)h+=`<div class="note warn">${k.unsplit} expense${k.unsplit>1?'s have':' has'} no shares or no payer, so ${k.unsplit>1?'they\'re':'it\'s'} left out. Fix it under Expenses.</div>`;
-  h+=band('Settle up','mon','Who pays whom for everything except the house, which has its own payment plan.');
-  const HC=houseCalc();if(HC){const left=HC.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);if(left>0.005)h+=`<div class="note">House: ${money(left)} still owed to ${esc(nameOf(HC.host))}. <a href="#house">See the payment plan</a></div>`}
+  h+=band('Settle up','mon','Who pays whom for everything except the '+ST().lower+', which has its own payment plan.');
+  const HC=houseCalc();if(HC){const left=HC.rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);if(left>0.005)h+=`<div class="note">${ST().noun}: ${money(left)} still owed to ${esc(nameOf(HC.host))}. <a href="#house">See the payment plan</a></div>`}
   h+=`<div class="seg" role="group" aria-label="How to settle"><button data-act="method" data-m="purchase" class="${method==='purchase'?'on':''}">Match purchases</button><button data-act="method" data-m="fewest" class="${method==='fewest'?'on':''}">Fewest payments</button></div>`;
   h+=`<p class="sub">${method==='purchase'?'Each payment goes to '+HH('the household that','whoever')+' bought the thing.':'Same totals, fewest Venmos. Payments may go to someone other than the buyer.'}</p>`;
   if(!list.length)h+=S.expenses.length?'<div class="done">Everyone is even. Nice work.</div>':'<p class="empty">Nothing owed yet. Add an expense to get started.</p>';
@@ -749,7 +771,7 @@ function paymentHistory(){
     :'<div class="bar"><button class="b ghost small" data-act="payformon">+ Record a payment</button></div>';
   const list=[...S.payments].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
   if(!list.length)return h+'<p class="empty">No payments yet.</p>';
-  for(const p of list)h+=`<div class="row"><div><div class="t">${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</div><div class="m">${fmtDate(p.date)}${p.house?' · house':''}${p.note?' · '+esc(p.note):''}</div></div><div class="a">${money(Number(p.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b danger small" data-act="del" data-col="payments" data-id="${esc(p.id)}">Delete</button></div>`}</div>`;
+  for(const p of list)h+=`<div class="row"><div><div class="t">${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</div><div class="m">${fmtDate(p.date)}${p.house?' · '+ST().lower:''}${p.note?' · '+esc(p.note):''}</div></div><div class="a">${money(Number(p.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b danger small" data-act="del" data-col="payments" data-id="${esc(p.id)}">Delete</button></div>`}</div>`;
   return h;
 }
 document.addEventListener('click',ev=>{
@@ -764,9 +786,9 @@ function houseCalc(){
   return{...H,e,dates:H.dueDates,rows:H.rows.map(r=>({...r,c:households().find(c=>c.id===r.id)}))};
 }
 function vHouse(){
-  let h=banner()+moneyNav()+band('House','mon','The rental, the payment plan, and who has paid back whoever booked it.');
+  let h=banner()+moneyNav()+band(ST().noun,'mon','The '+ST().lower+', the payment plan, and who has paid back whoever booked it.');
   const H=houseCalc();
-  if(!H)return h+`<p class="sub">Add the rental once here. Paybacks to whoever booked it are tracked on this screen, separate from Settle up.</p>${readOnly?'':'<button class="b" data-act="newhouse">Add the rental</button>'}`;
+  if(!H)return h+`<p class="sub">Add the ${ST().lower} cost once here. Paybacks to whoever booked it are tracked on this screen, separate from Settle up.</p>${readOnly?'':'<button class="b" data-act="newhouse">Add the '+ST().lower+' cost</button>'}`;
   const{e,host,parts,dates,names,rows,next}=H,t=today();
   const owedAll=rows.filter(r=>!r.isHost).reduce((s,r)=>s+Math.max(0,r.rem),0);
   h+=`<p class="sub"><b>${esc(e.item)}</b>: ${money(Number(e.amount)||0)}, booked by ${esc(nameOf(host))}${parts>1?`, paid back in ${parts} payments`:''}.</p>`;
@@ -781,7 +803,7 @@ function vHouse(){
       h+=`<td class="n">${r.isHost||p.owed<=0.005?`<span class="status ok">Paid</span>`:readOnly?`<span class="status due">${money(p.owed)}</span>`:`<button class="status due${late?' late':''}" data-act="hpay" data-c="${esc(r.c.id)}" data-a="${p.owed}" aria-label="Mark ${esc(r.c.name)} paid ${money(p.owed)}">${money(p.owed)}</button>`}<div class="hint">of ${money(p.amt)}</div></td>`});
     h+='</tr>'}
   h+=`</tbody></table></div><p class="hint">Tap an amount to mark it paid. A payment counts toward the earliest unpaid part.</p>`;
-  if(!readOnly){h+=`<form class="box" id="hpf"><h3>Record a different amount</h3><div class="two"><label>From<select id="hFrom">${households().filter(c=>c.id!==host).map(c=>`<option value="${esc(c.id)}" ${me===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>Amount ($)<input id="hAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="hDate" type="date" value="${today()}"></label></div><div class="bar" style="margin:0"><button class="b" type="submit">Record payment to ${esc(nameOf(host))}</button><button type="button" class="b ghost" data-act="editexp" data-id="${esc(e.id)}">Edit the rental</button></div></form>`}
+  if(!readOnly){h+=`<form class="box" id="hpf"><h3>Record a different amount</h3><div class="two"><label>From<select id="hFrom">${households().filter(c=>c.id!==host).map(c=>`<option value="${esc(c.id)}" ${me===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label>Amount ($)<input id="hAmt" inputmode="decimal" placeholder="0.00" required></label><label>Date<input id="hDate" type="date" value="${today()}"></label></div><div class="bar" style="margin:0"><button class="b" type="submit">Record payment to ${esc(nameOf(host))}</button><button type="button" class="b ghost" data-act="editexp" data-id="${esc(e.id)}">Edit the ${ST().lower} cost</button></div></form>`}
   return h;
 }
 function sharesHtml(){
@@ -792,7 +814,7 @@ function sharesHtml(){
 }
 
 function expenseForm(){
-  return`<form class="box" id="ef"><h3>${draft.house?(editing?'Edit the rental':'Add the rental'):editing?'Edit expense':'New expense'}</h3>
+  return`<form class="box" id="ef"><h3>${draft.house?(editing?'Edit the '+ST().lower+' cost':'Add the '+ST().lower+' cost'):editing?'Edit expense':'New expense'}</h3>
   <label>What was it?<input id="fItem" placeholder="What was it?" value="${esc(draft.item)}" required></label>
   <div class="two"><label>Amount ($)<input id="fAmt" inputmode="decimal" value="${esc(draft.amount)}" placeholder="0.00" required></label>
   <label>${draft.house?'Booked by':'Paid by'}<select id="fPaid">${optsHouseholds(draft.paidBy)}</select></label>
@@ -802,7 +824,7 @@ function expenseForm(){
   ${draft.mode==='custom'?'<div class="hint">Use 0 for anyone who sat out, or add a share for each extra ticket (like an older kid).</div>':''}
   <div id="shareRows">${sharesHtml()}</div>
   ${draft.mode==='custom'?'<div class="bar"><button type="button" class="b ghost small" data-act="allone">Reset to 1 each</button></div>':''}</div>
-  <div class="bar" style="margin:0"><button class="b" type="submit">${editing?'Save changes':draft.house?'Add the rental':'Add expense'}</button><button type="button" class="b ghost" data-act="cancel">Cancel</button></div></form>`;
+  <div class="bar" style="margin:0"><button class="b" type="submit">${editing?'Save changes':draft.house?'Add the '+ST().lower+' cost':'Add expense'}</button><button type="button" class="b ghost" data-act="cancel">Cancel</button></div></form>`;
 }
 function vExpenses(){
   let h=banner()+moneyNav()+band('Expenses','mon');
@@ -813,7 +835,7 @@ function vExpenses(){
   const ids=households().map(c=>c.id);
   for(const e of list){const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0);
     const who=inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>';
-    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">House</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
+    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">'+ST().noun+'</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
   return h+`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`;
 }
 
@@ -825,11 +847,11 @@ function vSetup(){
   let h=banner()+band('Trip setup','lav')+`<div class="mcard"><div class="m">Trip link. Anyone with it can open this trip.</div><div class="sharelink" style="margin:6px 0">${esc(tripLink())}</div><button class="b small" data-act="copy" data-v="${esc(tripLink())}">Copy trip link</button></div>`;
   if(readOnly)return h+band(HH('Households','People'),'lav')+cs.map(c=>`<div class="row"><div class="t">${dotOf(c.id)} ${esc(c.name)}</div></div>`).join('')+setupExtras();
   const s=S.settings||{};
-  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label><label>House<input id="tPlace" placeholder="House or rental name" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label>${themePicker('tTheme',themeOf(s))}${mealsPicker('tMeals',mealsOf(s))}${splitPicker('tSplit',s.splitBy)}<div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
+  h+=`<form class="box" id="tf"><label>Trip name<input id="tName" placeholder="Trip name" value="${esc(s.name||'')}"></label>${stayPicker('tStay',stayOf(s))}<label><span id="tPlaceL">${ST().field}</span><input id="tPlace" placeholder="${esc(ST().name)}" value="${esc(s.place||'')}"></label><label>Address<input id="tAddr" placeholder="Street, city, state" value="${esc(s.address||'')}"></label>${themePicker('tTheme',themeOf(s))}${mealsPicker('tMeals',mealsOf(s))}${splitPicker('tSplit',s.splitBy)}<div class="two"><label>Check-in<input id="tStart" type="date" value="${esc(s.start||'')}"></label><label>Checkout<input id="tEnd" type="date" value="${esc(s.end||'')}"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Save trip details</button></div></form>`;
   h+=musicForm();
   const hi=s.houseInfo||{};
-  h+=band('House info','lav','Shows on everyone\'s Home tab. Anyone with the trip link can see the door code and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
-  h+=`<form class="box" id="hif"><div class="two"><label>Check-in<input id="hiIn" placeholder="e.g. 4 pm" value="${esc(hi.checkin||'')}"></label><label>Checkout<input id="hiOut" placeholder="e.g. 10 am" value="${esc(hi.checkout||'')}"></label><label>Door code<input id="hiCode" placeholder="Door or lockbox code" value="${esc(hi.code||'')}"></label><label>Parking<input id="hiPark" placeholder="Where to park" value="${esc(hi.parking||'')}"></label><label>Wifi name<input id="hiWifi" placeholder="Network name" value="${esc(hi.wifi||'')}"></label><label>Wifi password<input id="hiPw" placeholder="Wifi password" value="${esc(hi.wifiPw||'')}"></label></div><label>Good to know <span class="hint">house rules, trash day, checkout chores</span><textarea id="hiNotes" placeholder="Anything else to know">${esc(hi.notes||'')}</textarea></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save house info</button></div></form>`;
+  h+=band(ST().noun+' info','lav','Shows on everyone\'s Home tab. Anyone with the trip link can see the '+ST().code.toLowerCase()+' and wifi password. Share the link only with your group, or turn on an edit PIN below to hide them from anyone without the PIN.');
+  h+=`<form class="box" id="hif"><div class="two"><label>Check-in<input id="hiIn" placeholder="e.g. 4 pm" value="${esc(hi.checkin||'')}"></label><label>Checkout<input id="hiOut" placeholder="e.g. 10 am" value="${esc(hi.checkout||'')}"></label><label>${ST().code}<input id="hiCode" placeholder="${ST().codePh}" value="${esc(hi.code||'')}"></label><label>Parking<input id="hiPark" placeholder="Where to park" value="${esc(hi.parking||'')}"></label><label>Wifi name<input id="hiWifi" placeholder="Network name" value="${esc(hi.wifi||'')}"></label><label>Wifi password<input id="hiPw" placeholder="Wifi password" value="${esc(hi.wifiPw||'')}"></label></div><label>Good to know <span class="hint">${ST().notes}</span><textarea id="hiNotes" placeholder="Anything else to know">${esc(hi.notes||'')}</textarea></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save ${ST().lower} info</button></div></form>`;
   h+=`<div class="bar"><button class="b ghost" data-act="openq">Open the welcome questionnaire</button><span class="hint">The questions each person sees the first time they open the trip.</span></div>`;
   h+=band(HH('Households','People'),'lav');
   h+=cs.map(c=>`<div class="row"><div><label class="hint" for="n_${esc(c.id)}">${dotOf(c.id)} ${HH('Household name','Name')}</label><input id="n_${esc(c.id)}" value="${esc(c.name)}"></div><div class="a"></div><div class="acts"><button class="b ghost small" data-act="rename" data-id="${esc(c.id)}">Save</button>${used.has(c.id)?'<span class="hint" style="align-self:center">Has money entries, can\'t remove</span>':`<button class="b danger small" data-act="rmhousehold" data-id="${esc(c.id)}">Remove</button>`}</div></div>`).join('');
@@ -943,7 +965,7 @@ function showUndo(text,undo){
   undoTimer=setTimeout(hide,7000);
 }
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
-const saveSettings=s=>store.put('settings','settings',{name:s.name||'',theme:THEME_IDS.includes(s.theme)?s.theme:undefined,place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,meals:['out','mix'].includes(s.meals)?s.meals:undefined,splitBy:s.splitBy==='person'?'person':undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
+const saveSettings=s=>store.put('settings','settings',{name:s.name||'',theme:THEME_IDS.includes(s.theme)?s.theme:undefined,place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,meals:['out','mix'].includes(s.meals)?s.meals:undefined,splitBy:s.splitBy==='person'?'person':undefined,stay:STAYS[s.stay]&&s.stay!=='house'?s.stay:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
 const busy=()=>{if(draft||editDay||editSlot||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
@@ -954,7 +976,7 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='method'){method=b.dataset.m;render()}
   else if(a==='newexp'){editing=null;draft=blankDraft();render();$('#fItem')?.focus()}
-  else if(a==='newhouse'){nextDraft=blankDraft({item:'House rental',house:true,date:S.settings?.start||today()});location.hash='#expenses'}
+  else if(a==='newhouse'){nextDraft=blankDraft({item:ST().item,house:true,date:S.settings?.start||today()});location.hash='#expenses'}
   else if(a==='editexp'){const e=S.expenses.find(x=>x.id===b.dataset.id);if(!e)return;const sh={...(e.shares||{})},even=households().every(c=>Number(sh[c.id])===1);
     const d={item:e.item||'',amount:String(e.amount??''),date:e.date||today(),paidBy:e.paidBy,mode:even?'even':'custom',shares:sh,house:!!e.house,id:e.id};
     if(view!=='expenses'){nextDraft=d;location.hash='#expenses';return}editing=e.id;draft=d;render();window.scrollTo({top:0,behavior:'smooth'})}
@@ -979,7 +1001,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='editplan'){planEdit=true;render()}
   else if(a==='cancelplan'){planEdit=false;render()}
   else if(a==='parts'){const n=Number(b.dataset.n),f=$('#planf');const keep=[0,1,2].map(k=>$('#plD'+k)?.value||'');$('#plParts').value=n;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.two').innerHTML=PART_NAMES[n].map((nm,k)=>`<label>${nm} due<input type="date" id="plD${k}" value="${esc(keep[k])}"></label>`).join('')}
-  else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:'House',house:true,createdAt:Date.now()})}
+  else if(a==='hpay'){const key='hp'+b.dataset.c+b.dataset.a;if(armed!==key){armed=key;const o=b.textContent;b.textContent='Mark paid?';setTimeout(()=>{if(armed===key){armed=null;b.textContent=o}},3000);return}armed=null;const e=houseExp();if(!e)return;b.disabled=true;await store.put('payments',newId(),{from:b.dataset.c,to:e.paidBy,amount:Number(b.dataset.a),date:today(),note:ST().noun,house:true,createdAt:Date.now()})}
   else if(a==='dtab'){daysTab=b.dataset.t;render()}
   else if(a==='vote'){const x=S.ideas.find(i=>i.id===b.dataset.id);if(!x)return;if(!me){alertNote('Pick your '+HH('household','name')+' first (on Home) so your vote counts.');return}const v=voteArr(x);await store.put('ideas',x.id,{...strip(x),votes:v.includes(me)?v.filter(i=>i!==me):[...v,me]})}
   else if(a==='sched'){schedIdea=b.dataset.id;render()}
@@ -1032,15 +1054,15 @@ document.addEventListener('submit',async ev=>{
     if(from===to)return alertNote('Pick two different '+HH('households','people')+'.');if(!amt)return amtCheck($('#pAmt'),'109.00');
     payForm=false;await store.put('payments',newId(),{from,to,amount:amt,date:$('#pDate').value||today(),note:$('#pNote').value.trim(),createdAt:Date.now()});render()}
   else if(f.id==='hpf'){const e=houseExp(),amt=parseAmt($('#hAmt').value);if(!e)return;if(!amt)return amtCheck($('#hAmt'),'1200.00');
-    await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:'House',house:true,createdAt:Date.now()})}
+    await store.put('payments',newId(),{from:$('#hFrom').value,to:e.paidBy,amount:amt,date:$('#hDate').value||today(),note:ST().noun,house:true,createdAt:Date.now()})}
   else if(f.id==='tf'){
-    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),theme:$('#tTheme').value,meals:$('#tMeals').value,splitBy:$('#tSplit').value,start:$('#tStart').value,end:$('#tEnd').value})}
+    await saveSettings({...(S.settings||{households:[]}),name:$('#tName').value.trim(),place:$('#tPlace').value.trim(),address:$('#tAddr').value.trim(),theme:$('#tTheme').value,meals:$('#tMeals').value,splitBy:$('#tSplit').value,stay:$('#tStay').value,start:$('#tStart').value,end:$('#tEnd').value})}
   else if(f.id==='planf'){const e=houseExp();if(!e)return;const n=Number($('#plParts').value)||1,dd=[...Array(n)].map((_,k)=>$('#plD'+k)?.value||'');planEdit=false;await store.put('expenses',e.id,{...strip(e),parts:n,dueDates:dd});render()}
   else if(f.id==='ideaf'){const t=$('#iTitle').value.trim(),l=$('#iLink').value.trim();if(!t)return;if(l&&!l.startsWith('https://'))return alertNote('Links need to start with https://');await store.put('ideas',newId(),{title:t,note:$('#iNote').value.trim(),link:l,by:me||'',votes:me?[me]:[],day:'',time:'',createdAt:Date.now()})}
   else if(f.classList.contains('sched')&&f.dataset.id){const x=S.ideas.find(i=>i.id===f.dataset.id);if(!x)return;schedIdea=null;await store.put('ideas',x.id,{...strip(x),day:$('#sDay').value,time:$('#sTime').value});render()}
   else if(f.id==='dayadd'){const t=$('#daTitle').value.trim();if(!t)return;const d=f.dataset.d;addPlanDay=null;await store.put('ideas',newId(),{title:t,note:'',link:'',by:me||'',votes:[],day:d,time:$('#daTime').value,createdAt:Date.now()});render()}
   else if(f.id==='crewf'){const pay={};PAY.forEach(([k])=>pay[k]=$('#pay_'+k).value.trim());const old=profOf(me);editCrew=false;await store.put('profiles',me,{...strip(old),adults:Math.max(0,Number($('#cAd').value)||0),kids:Math.max(0,Number($('#cKd').value)||0),ages:$('#cAges').value.trim(),needs:$('#cNeeds').value.trim(),pay});render()}
-  else if(f.id==='hif'){await saveSettings({...S.settings,houseInfo:{checkin:$('#hiIn').value.trim(),checkout:$('#hiOut').value.trim(),code:$('#hiCode').value.trim(),parking:$('#hiPark').value.trim(),wifi:$('#hiWifi').value.trim(),wifiPw:$('#hiPw').value.trim(),notes:$('#hiNotes').value.trim()}});alertNote('House info saved.')}
+  else if(f.id==='hif'){await saveSettings({...S.settings,houseInfo:{checkin:$('#hiIn').value.trim(),checkout:$('#hiOut').value.trim(),code:$('#hiCode').value.trim(),parking:$('#hiPark').value.trim(),wifi:$('#hiWifi').value.trim(),wifiPw:$('#hiPw').value.trim(),notes:$('#hiNotes').value.trim()}});alertNote(ST().noun+' info saved.')}
   else if(f.id==='catf'){const v=$('#catName').value.trim();if(!v)return;const cats=packCats();addingCat=false;packTab=v;try{localStorage.setItem('packTab',v)}catch(e){}if(cats.some(c=>c.toLowerCase()===v.toLowerCase())){packTab=cats.find(c=>c.toLowerCase()===v.toLowerCase());render();return}await saveSettings({...S.settings,packGroups:[...cats,v]});render()}
   else if(f.id==='cf'){const v=$('#cNew').value.trim();if(!v)return;await saveSettings({...(S.settings||{}),households:[...households(),{id:'c'+newId(),name:v}]})}
   else if(f.id==='slotf'){const d=f.dataset.d,k=f.dataset.k,r0=S.dinners.find(x=>x.id===d)||{};
@@ -1140,7 +1162,8 @@ function renderHome(){
   }else{
     h+=band('Start a trip','grn','Takes a minute. You can change all of this later.');
     h+=`<form class="box" id="newtrip"><label>Trip name<input id="ntName" placeholder="Trip name" required maxlength="80"></label>
-    <label>House name <span class="hint">optional</span><input id="ntPlace" placeholder="House or rental name" maxlength="80"></label>
+    ${stayPicker('ntStay','house')}
+    <label><span id="ntPlaceL">House name</span> <span class="hint">optional</span><input id="ntPlace" placeholder="House or rental name" maxlength="80"></label>
     ${themePicker('ntTheme','beach')}
     ${mealsPicker('ntMeals','cook')}
     <div class="two"><label>Check-in<input id="ntStart" type="date"></label><label>Checkout<input id="ntEnd" type="date"></label></div>
@@ -1178,7 +1201,7 @@ document.addEventListener('submit',async ev=>{
   if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
   if(!names.length)return alertNote('Add at least one name.');
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return alertNote('Two names are the same.');
-  const settings={name,place,theme:$('#ntTheme').value,meals:$('#ntMeals').value==='cook'?undefined:$('#ntMeals').value,splitBy:$('#ntSplit').value==='person'?'person':undefined,address:'',playlist:'',start,end,households:names.map(n=>({id:'h'+newId(),name:n})),packGroups:[...DEF_CATS],houseInfo:{}};
+  const settings={name,place,theme:$('#ntTheme').value,meals:$('#ntMeals').value==='cook'?undefined:$('#ntMeals').value,stay:$('#ntStay').value==='house'?undefined:$('#ntStay').value,splitBy:$('#ntSplit').value==='person'?'person':undefined,address:'',playlist:'',start,end,households:names.map(n=>({id:'h'+newId(),name:n})),packGroups:[...DEF_CATS],houseInfo:{}};
   const btn=ev.target.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Starting…';
   try{created=await backend.createTrip(settings);remember(created,settings);renderHome();window.scrollTo(0,0)}
   catch(e){console.error(e);btn.disabled=false;btn.textContent='Start the trip';alertNote(e.code==='too_many_trips'?'A lot of trips were started from here in the last hour. Try again later.':'That didn\'t work. Check your connection and try again.')}
@@ -1301,12 +1324,12 @@ document.addEventListener('submit',async ev=>{
 function setupExtras(){
   let h='';
   if(!readOnly){
-    h+=band('Edit PIN','lav',pinState==='ok'?'On. People without the PIN can look but can\'t change anything, and the house info is hidden from them.':'Off. Anyone with the link can make changes.');
+    h+=band('Edit PIN','lav',pinState==='ok'?'On. People without the PIN can look but can\'t change anything, and the '+ST().lower+' info is hidden from them.':'Off. Anyone with the link can make changes.');
     if(practice)h+='<p class="hint">The edit PIN works once the app is connected to the shared database.</p>';
     else h+=`<form class="box" id="pinset"><label>${pinState==='ok'?'New PIN':'Choose a PIN'} <span class="hint">6 to 12 digits. Share it only with people who should make changes.</span><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required></label><div class="bar" style="margin:0"><button class="b small" type="submit">${pinState==='ok'?'Change PIN':'Turn on edit PIN'}</button>${pinState==='ok'?'<button type="button" class="b ghost small" data-act="pinoff">Turn off edit PIN</button>':''}</div></form>`;
   }
-  h+=band('Start a new trip from this one','lav','Copies the '+HH('households','people')+', their details, the packing list with nobody signed up, and each '+HH('household\'s','person\'s')+' own packing list, all unchecked. Leaves out money, meals, plans, travel and house info.');
-  h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" placeholder="Trip name" required maxlength="80"></label><label>House name <span class="hint">optional</span><input id="cpPlace" placeholder="House or rental name" maxlength="80" value="${esc(S.settings?.place||'')}"></label>${themePicker('cpTheme',themeOf(S.settings))}${mealsPicker('cpMeals',mealsOf(S.settings))}${splitPicker('cpSplit',S.settings?.splitBy)}<div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
+  h+=band('Start a new trip from this one','lav','Copies the '+HH('households','people')+', their details, the packing list with nobody signed up, and each '+HH('household\'s','person\'s')+' own packing list, all unchecked. Leaves out money, meals, plans, travel and '+ST().lower+' info.');
+  h+=`<form class="box" id="copyf"><label>New trip name<input id="cpName" placeholder="Trip name" required maxlength="80"></label>${stayPicker('cpStay',stayOf(S.settings))}<label><span id="cpPlaceL">${ST().field==='Staying with'?'Staying with':ST().noun+' name'}</span> <span class="hint">optional</span><input id="cpPlace" placeholder="${esc(ST().name)}" maxlength="80" value="${esc(S.settings?.place||'')}"></label>${themePicker('cpTheme',themeOf(S.settings))}${mealsPicker('cpMeals',mealsOf(S.settings))}${splitPicker('cpSplit',S.settings?.splitBy)}<div class="two"><label>Check-in<input id="cpStart" type="date"></label><label>Checkout<input id="cpEnd" type="date"></label></div><div class="bar" style="margin:0"><button class="b small" type="submit">Start the new trip</button></div></form>`;
   h+=band('Back up','lav','Download everything in this trip. CSV opens in Excel, Numbers or Google Sheets. JSON is a complete copy for safekeeping.');
   h+='<div class="bar"><button class="b ghost small" data-act="exportcsv">Download CSV</button><button class="b ghost small" data-act="exportjson">Download JSON</button></div>';
   return h;
@@ -1332,9 +1355,9 @@ function tripCsv(){
   const rows=[['Section','Date','What','Who','Amount','Details']],amt=v=>(Number(v)||0).toFixed(2),join=a=>a.filter(Boolean).join('; ');
   for(const c of households()){const p=profOf(c.id);rows.push([HH('Household','Person'),'',c.name,'','',join([p.adults!=null?`${Number(p.adults)||0} adults`:'',Number(p.kids)?`${p.kids} kids${p.ages?' ('+p.ages+')':''}`:'',p.needs?'Food needs: '+p.needs:''])])}
   for(const e of [...S.expenses].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))
-    rows.push([e.house?'House':'Expense',e.date||'',e.item||'',nameOf(e.paidBy),amt(e.amount),'Split: '+households().filter(c=>Number((e.shares||{})[c.id])>0).map(c=>c.name+(Number(e.shares[c.id])!==1?' x'+e.shares[c.id]:'')).join(', ')]);
+    rows.push([e.house?ST().noun:'Expense',e.date||'',e.item||'',nameOf(e.paidBy),amt(e.amount),'Split: '+households().filter(c=>Number((e.shares||{})[c.id])>0).map(c=>c.name+(Number(e.shares[c.id])!==1?' x'+e.shares[c.id]:'')).join(', ')]);
   for(const p of [...S.payments].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))
-    rows.push(['Payment',p.date||'',p.note||'',nameOf(p.from)+' to '+nameOf(p.to),amt(p.amount),p.house?'House payment':'']);
+    rows.push(['Payment',p.date||'',p.note||'',nameOf(p.from)+' to '+nameOf(p.to),amt(p.amount),p.house?ST().noun+' payment':'']);
   {for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))for(const[k,l] of MEAL_SLOTS){const x=(d.slots||{})[k];if(x&&x.place)rows.push([l,d.id,x.place,x.booked?nameOf(x.booked):'','',[x.time?fmtTime(x.time):'',x.link||''].filter(Boolean).join(' · ')])}}
   for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))
     if(isOut(d))rows.push(['Dinner out',d.id,d.place||'',d.booked?nameOf(d.booked):'','',[d.time?fmtTime(d.time):'',d.link||''].filter(Boolean).join(' · ')]);
@@ -1378,7 +1401,7 @@ document.addEventListener('submit',async ev=>{
     const name=$('#cpName').value.trim(),place=$('#cpPlace').value.trim(),start=$('#cpStart').value,end=$('#cpEnd').value;
     if(!name)return;if(start&&end&&end<start)return alertNote('Checkout needs to be on or after check-in.');
     const hs=households().map(c=>({id:c.id,name:c.name})),ids=hs.map(c=>c.id);
-    const settings={name,place,theme:$('#cpTheme').value,meals:$('#cpMeals').value==='cook'?undefined:$('#cpMeals').value,splitBy:$('#cpSplit').value==='person'?'person':undefined,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{},grocerySections:S.settings?.grocerySections||{}};
+    const settings={name,place,theme:$('#cpTheme').value,meals:$('#cpMeals').value==='cook'?undefined:$('#cpMeals').value,stay:$('#cpStay').value==='house'?undefined:$('#cpStay').value,splitBy:$('#cpSplit').value==='person'?'person':undefined,address:'',playlist:'',start,end,households:hs,packGroups:packCats(),houseInfo:{},grocerySections:S.settings?.grocerySections||{}};
     const docs=[
       ...S.profiles.filter(p=>ids.includes(p.id)).map(p=>{const{packed,...rest}=strip(p);return{c:'profiles',i:p.id,d:rest}}),
       ...S.items.filter(x=>x.kind==='personal'&&ids.includes(x.owner)).map(x=>({c:'items',i:newId(),d:{item:x.item,kind:'personal',owner:x.owner,group:'',who:[],got:false,createdAt:x.createdAt||Date.now()}})),
