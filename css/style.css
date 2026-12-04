@@ -490,3 +490,5 @@ body.mealsout #tabs a[data-v=groceries]{display:none}
 .dinkind{display:flex;flex-wrap:wrap;gap:6px}
 /* "Paid for something?": one-tap names like Uber and Dinner */
 .qpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+/* Breakfast and lunch on a day's card (trips that mostly eat out) */
+.slotrow{display:flex;align-items:center;justify-content:space-between;gap:8px}

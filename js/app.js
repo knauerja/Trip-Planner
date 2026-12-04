@@ -162,6 +162,11 @@ const openNights=()=>tripDays().slice(0,-1).filter(d=>{const r=dinnerOf(d);retur
 const mapUrl=place=>{const a=S.settings?.address||'';return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place+(a?' near '+a:''))};
 /** The links under a dinner out: map, and the reservation or menu link if there is one. */
 const outLinks=r=>{const l=[];if(r.place)l.push(`<a href="${esc(mapUrl(r.place))}" target="_blank" rel="noopener">Map</a>`);if(String(r.link||'').startsWith('https://'))l.push(`<a href="${esc(r.link)}" target="_blank" rel="noopener">Reservation or menu</a>`);return l.join(' · ')};
+/* Trips that mostly eat out also plan breakfast and lunch, on every day including checkout
+   day. Kept on the day's dinner record as slots: {breakfast:{place,time,link,booked}, lunch:{...}}. */
+const MEAL_SLOTS=[['breakfast','Breakfast'],['lunch','Lunch']];
+const slotOf=(d,k)=>(dinnerOf(d).slots||{})[k]||{};
+let editSlot=null;  // {d, k} while a breakfast or lunch Edit form is open
 const bookedLine=r=>r.booked?`<div class="chips"><span class="m">Booked by</span> ${chipOf(r.booked)}</div>`:r.place?'<div class="m">Not booked yet</div>':'';
 const plural=(n,one,many)=>n===1?one:(many||one+'s');
 const card=(inner,extra='')=>`<div class="mcard"${extra}>${inner}</div>`;
@@ -241,8 +246,11 @@ function yourPlans(){
   let h=sec('What you signed up for');
   for(const d of nights){const r=dinnerOf(d);
     h+=card(`<div class="m">Dinner · ${fmtDay(d)}</div><div class="t">${r.dinner?esc(r.dinner):'Menu not set yet'}</div>${hc.ad||hc.kd?`<div class="m">For about ${hc.ad} ${plural(hc.ad,'adult')}${hc.kd?` and ${hc.kd} ${plural(hc.kd,'kid')}`:''}</div>`:''}${needs.length?`<div class="m">Food needs: ${needs.map(x=>esc(x.c.name)+': '+esc(x.n)).join('; ')}</div>`:''}`)}
-  for(const d of tripDays().filter(d=>{const r=dinnerOf(d);return isOut(r)&&r.booked===me})){const r=dinnerOf(d);
-    h+=card(`<div class="m">Dinner out · ${fmtDay(d)} · you booked it</div><div class="t">${esc(r.place||'Restaurant not picked yet')}${r.time?', '+fmtTime(r.time):''}</div>`)}
+  for(const d of tripDays()){
+    const r=dinnerOf(d),booked=[];
+    if(mealsOf(S.settings)==='out')for(const[k,l] of MEAL_SLOTS){const x=slotOf(d,k);if(x.booked===me)booked.push([l,x])}
+    if(isOut(r)&&r.booked===me)booked.push(['Dinner out',r]);
+    for(const[l,x] of booked)h+=card(`<div class="m">${l} · ${fmtDay(d)} · you booked it</div><div class="t">${esc(x.place||'Restaurant not picked yet')}${x.time?', '+fmtTime(x.time):''}</div>`)}
   if(!nights.length&&mealsOf(S.settings)!=='out')h+=card(`<div class="m">You're not making a dinner yet.${tripDays().length?' <a href="#days">See the days</a>':''}</div>`);
   h+=card(bringing.length?`<div class="m" style="margin-bottom:6px">You're bringing</div><div class="taglist">${bringing.map(x=>`<span>${esc(x.item)}</span>`).join('')}</div>${everyone.length?`<div class="hint" style="margin-top:6px">Everyone brings their own: ${everyone.map(esc).join(', ')}.</div>`:''}${packedLine()}`:'<div class="m">You haven\'t signed up to bring anything yet. <a href="#packing">Packing list</a></div>'+packedLine());
   if(a.arriveDate)h+=card(`<div class="m">Getting there</div><div class="t">${drive?'Driving':'Flying'}${drive&&a.from?' from '+esc(a.from):''}</div><div class="m">${drive?'Getting in':'Landing'} ${fmtDay(a.arriveDate)}${a.arriveTime?', '+fmtTime(a.arriveTime):''}${a.departDate?' · '+(drive?'heading home ':'flying out ')+fmtDay(a.departDate)+(a.departTime?', '+fmtTime(a.departTime):''):''}</div>`);
@@ -267,9 +275,15 @@ function houseQuick(){
 /** During the trip: tonight's dinner (and tomorrow's, as a heads-up). */
 function tonight(){
   const t=today(),days=tripDays(),last=days[days.length-1],hc=headcount(),needs=needsList();
-  if(t===last){const out=S.settings?.houseInfo?.checkout;return sec('Today')+card(`<div class="t">Checkout day${out?': '+esc(out):''}</div><div class="m">Safe travels home.</div>`)}
+  if(t===last){const out=S.settings?.houseInfo?.checkout;
+    const meals=mealsOf(S.settings)==='out'?MEAL_SLOTS.map(([k,l])=>[l,slotOf(t,k)]).filter(([,x])=>x.place).map(([l,x])=>`<div class="m" style="margin-top:6px">${l}: ${esc(x.place)}${x.time?', '+fmtTime(x.time):''}</div>`).join(''):'';
+    return sec('Today')+card(`<div class="t">Checkout day${out?': '+esc(out):''}</div><div class="m">Safe travels home.</div>${meals}`)}
   const r=dinnerOf(t),mine=me&&r.chef===me;
   let h=sec('Tonight','#days','Full agenda');
+  if(mealsOf(S.settings)==='out'){
+    const eats=MEAL_SLOTS.map(([k,l])=>[l,slotOf(t,k)]).filter(([,x])=>x.place);
+    if(eats.length)h=sec('Eating today','#days','Full agenda')+card(eats.map(([l,x])=>{const links=outLinks(x);return `<div class="m">${l}</div><div class="t">${esc(x.place)}${x.time?', '+fmtTime(x.time):''}</div>${links?`<div class="m">${links}</div>`:''}`}).join('<div style="height:8px"></div>'))+sec('Tonight');
+  }
   if(isOut(r)){const links=outLinks(r);
     h+=card(`<div class="m">Dinner out</div><div class="big">${r.place?esc(r.place):'Not picked yet'}</div>${r.time?`<div class="m">${fmtTime(r.time)}</div>`:''}${links?`<div class="m">${links}</div>`:''}${bookedLine(r)}${readOnly?'':`<div class="bar" style="margin:8px 0 0"><a class="b ghost small" href="#days">Change it</a></div>`}`)}
   else
@@ -389,6 +403,7 @@ function dayCard(ds,isLast){
   const goings=S.travel.filter(a=>a.departDate===ds&&here(a)).map(a=>`${a.mode==='fly'?'Flying out':'Heading home'}${a.departTime?' around '+fmtTime(a.departTime):''}: ${esc(nameOf(a.id))}`);
   let h=`<div class="iday${isToday?' today':''}${isPast?' past':''}" id="day-${ds}"><div class="dh"><h3>${WD[d.getDay()]}${isToday?' <span class="todaytag">Today</span>':''}</h3><span class="hint">${d.getMonth()+1}/${d.getDate()}</span></div>`;
   for(const line of [...comings,...goings])h+=`<div class="tline">${line}</div>`;
+  if(mealsOf(S.settings)==='out')for(const[k,l] of MEAL_SLOTS)h+=slotBlock(ds,k,l);
   for(const x of plans)h+=`<div class="iitem"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}${x.link&&String(x.link).startsWith('https://')?`<div class="m">${linkOf(x.link)}</div>`:''}</div>${readOnly?'':`<button class="x" data-act="unsched" data-id="${esc(x.id)}" aria-label="Take ${esc(x.title)} off this day">×</button>`}</div>`;
   if(!readOnly)h+=addPlanDay===ds?`<form class="sched" id="dayadd" data-d="${ds}"><input id="daTitle" placeholder="What's the plan?" required aria-label="Plan"><input id="daTime" type="time" aria-label="Time (optional)"><button class="b small" type="submit">Add</button><button type="button" class="b ghost small" data-act="canceladd">Cancel</button></form>`:`<button class="addday" data-act="addplan" data-d="${ds}">+ Add a plan</button>`;
   h+=isLast?checkoutBlock():dinnerBlock(ds);
@@ -400,6 +415,17 @@ function checkoutBlock(){
   return `<div class="dinblk"><div class="tm">Checkout</div><div class="t">${out?esc(out):'Checkout day'}</div></div>`;
 }
 
+/** Breakfast or lunch out, on a day's card. */
+function slotBlock(ds,k,label){
+  const r=slotOf(ds,k);
+  if(editSlot&&editSlot.d===ds&&editSlot.k===k&&!readOnly)
+    return `<form class="dinblk slotf" id="slotf" data-d="${esc(ds)}" data-k="${k}" style="display:grid;gap:10px;grid-template-columns:1fr"><div class="tm">${label}</div><label>Restaurant<input id="sPlace" placeholder="Where are you eating?" value="${esc(r.place||'')}" maxlength="80"></label><div class="two"><label>Time <span class="hint">optional</span><input id="sTime2" type="time" value="${esc(r.time||'')}"></label><label>Booked by<select id="sBooked"><option value="">Not booked yet</option>${optsHouseholds(r.booked||'')}</select></label></div><label>Reservation or menu link <span class="hint">optional</span><input id="sLink" inputmode="url" placeholder="https://" value="${esc(r.link||'')}"></label><div class="bar" style="margin:0"><button class="b small" type="submit">Save</button><button type="button" class="b ghost small" data-act="cancelslot">Cancel</button></div></form>`;
+  const links=outLinks(r),btn=readOnly?'':`<button class="b ghost small" data-act="editslot" data-d="${esc(ds)}" data-k="${k}">${r.place?'Edit':'Add'}</button>`;
+  // Nothing planned yet: one short line, so empty days don't get long. Breakfast and lunch
+  // are often walk-ins, so there's no "Not booked yet" line, only "Booked by" when someone did.
+  if(!r.place)return `<div class="dinblk slot"><div class="tm">${label}</div><div class="slotrow"><span class="blank">Not planned</span>${btn}</div></div>`;
+  return `<div class="dinblk slot"><div class="tm">${label}</div><div><div class="t">${esc(r.place)}</div>${r.time?`<div class="m">${fmtTime(r.time)}</div>`:''}${links?`<div class="m">${links}</div>`:''}${r.booked?bookedLine(r):''}${btn?`<div class="bar" style="margin:8px 0 0">${btn}</div>`:''}</div></div>`;
+}
 let editKind=null;  // while a dinner's Edit form is open: 'cook' or 'out'
 function dinnerBlock(ds){
   const r=dinnerOf(ds),out=isOut(r),mode=mealsOf(S.settings);
@@ -911,7 +937,7 @@ function showUndo(text,undo){
 function alertNote(t){const m=$('#main');m.querySelector('.tmp')?.remove();m.insertAdjacentHTML('afterbegin',`<div class="note warn tmp">${esc(t)}</div>`);window.scrollTo({top:0,behavior:'smooth'})}
 const saveSettings=s=>store.put('settings','settings',{name:s.name||'',theme:THEME_IDS.includes(s.theme)?s.theme:undefined,place:s.place||'',address:s.address||'',playlist:s.playlist||'',music:s.music&&typeof s.music==='object'?s.music:undefined,grocerySections:s.grocerySections&&typeof s.grocerySections==='object'?s.grocerySections:undefined,storeRun:s.storeRun===null?null:s.storeRun&&typeof s.storeRun==='object'?s.storeRun:undefined,lastStore:typeof s.lastStore==='string'?s.lastStore:undefined,meals:['out','mix'].includes(s.meals)?s.meals:undefined,start:s.start||'',end:s.end||'',households:s.households||[],packGroups:Array.isArray(s.packGroups)?s.packGroups:packCats(),houseInfo:s.houseInfo||{}});
 const strip=x=>{const{id,...rest}=x;return rest};
-const busy=()=>{if(draft||editDay||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
+const busy=()=>{if(draft||editDay||editSlot||editArr||addingCat||planEdit||schedIdea||addPlanDay||editCrew||editGro||editPack||runForm||payForm)return true;const el=document.activeElement;return!!(el&&el.closest&&el.closest('#main form')&&el.value)};
 const soft=()=>{busy()?pending=true:render()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!busy())render()},0));
 const blankDraft=extra=>({item:'',amount:'',date:today(),paidBy:me||households()[0]?.id,mode:'even',shares:Object.fromEntries(households().map(c=>[c.id,1])),...extra});
@@ -931,6 +957,8 @@ document.addEventListener('click',async ev=>{
   else if(a==='del'){await removeWithUndo(b.dataset.col,[b.dataset.id])}
   else if(a==='markpaid'){b.disabled=true;b.textContent='Saving…';await store.put('payments',newId(),{from:b.dataset.f,to:b.dataset.t,amount:Number(b.dataset.a),date:today(),note:'Settled up',createdAt:Date.now()})}
   else if(a==='editday'){editDay=b.dataset.d;editKind=null;render();($('#dChef')||$('#dPlace'))?.focus()}
+  else if(a==='editslot'){editSlot={d:b.dataset.d,k:b.dataset.k};editDay=null;render();$('#sPlace')?.focus()}
+  else if(a==='cancelslot'){editSlot=null;render()}
   else if(a==='dinkind'){editKind=b.dataset.k;render()}
   else if(a==='cancelday'){editDay=null;editKind=null;render()}
   else if(a==='editarr'){editArr=b.dataset.id;render()}
@@ -1007,6 +1035,9 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='hif'){await saveSettings({...S.settings,houseInfo:{checkin:$('#hiIn').value.trim(),checkout:$('#hiOut').value.trim(),code:$('#hiCode').value.trim(),parking:$('#hiPark').value.trim(),wifi:$('#hiWifi').value.trim(),wifiPw:$('#hiPw').value.trim(),notes:$('#hiNotes').value.trim()}});alertNote('House info saved.')}
   else if(f.id==='catf'){const v=$('#catName').value.trim();if(!v)return;const cats=packCats();addingCat=false;packTab=v;try{localStorage.setItem('packTab',v)}catch(e){}if(cats.some(c=>c.toLowerCase()===v.toLowerCase())){packTab=cats.find(c=>c.toLowerCase()===v.toLowerCase());render();return}await saveSettings({...S.settings,packGroups:[...cats,v]});render()}
   else if(f.id==='cf'){const v=$('#cNew').value.trim();if(!v)return;await saveSettings({...(S.settings||{}),households:[...households(),{id:'c'+newId(),name:v}]})}
+  else if(f.id==='slotf'){const d=f.dataset.d,k=f.dataset.k,r0=S.dinners.find(x=>x.id===d)||{};
+    const v={place:$('#sPlace').value.trim(),time:$('#sTime2').value,booked:$('#sBooked').value,link:$('#sLink').value.trim()};
+    editSlot=null;await store.put('dinners',d,{...strip(r0),slots:{...(r0.slots||{}),[k]:v}});render()}
   else if(f.id==='dayf'){const d=f.dataset.d,r0=S.dinners.find(x=>x.id===d)||{},out=f.dataset.k==='out';
     // Both kinds of plan are kept, so switching a night back and forth loses nothing.
     const data=out?{...strip(r0),out:true,place:$('#dPlace').value.trim(),time:$('#dTime').value,booked:$('#dBooked').value,link:$('#dLink').value.trim()}
@@ -1055,7 +1086,7 @@ function route(){
   const openPayForm=v==='payments';
   v=ALIAS[v]||v;view=VIEWS.includes(v)?v:'mine';
   draft=nextDraft;nextDraft=null;editing=draft&&draft.id?draft.id:null;if(draft)delete draft.id;
-  editDay=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;editPack=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
+  editDay=null;editSlot=null;editArr=pendingEditArr;pendingEditArr=null;schedIdea=null;addPlanDay=null;planEdit=false;addingCat=false;editCrew=false;editGro=null;editPack=null;homeGroAdded='';runForm=false;homeExpAdded='';receiptMsg='';payForm=openPayForm;
   wantToday=view==='days'&&daysTab==='days';
   render();window.scrollTo(0,0);if(draft)$('#fItem')?.focus();
   scrollToToday();
@@ -1295,6 +1326,7 @@ function tripCsv(){
     rows.push([e.house?'House':'Expense',e.date||'',e.item||'',nameOf(e.paidBy),amt(e.amount),'Split: '+households().filter(c=>Number((e.shares||{})[c.id])>0).map(c=>c.name+(Number(e.shares[c.id])!==1?' x'+e.shares[c.id]:'')).join(', ')]);
   for(const p of [...S.payments].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))))
     rows.push(['Payment',p.date||'',p.note||'',nameOf(p.from)+' to '+nameOf(p.to),amt(p.amount),p.house?'House payment':'']);
+  {for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))for(const[k,l] of MEAL_SLOTS){const x=(d.slots||{})[k];if(x&&x.place)rows.push([l,d.id,x.place,x.booked?nameOf(x.booked):'','',[x.time?fmtTime(x.time):'',x.link||''].filter(Boolean).join(' · ')])}}
   for(const d of [...S.dinners].sort((a,b)=>a.id.localeCompare(b.id)))
     if(isOut(d))rows.push(['Dinner out',d.id,d.place||'',d.booked?nameOf(d.booked):'','',[d.time?fmtTime(d.time):'',d.link||''].filter(Boolean).join(' · ')]);
     else rows.push(['Dinner',d.id,d.dinner||'',d.chef?nameOf(d.chef):'','',d.drink?'Drink: '+d.drink:'']);

@@ -86,7 +86,7 @@ Trip name, house name, address, type of trip (see the look), how you're eating d
 ### How you're eating dinner
 A trip setting, also on the Start a trip and copy-a-trip forms, for smaller groups that go to restaurants instead of cooking together:
 - **Mostly cooking at the house** (the default, and every older trip): dinners have makers, as above.
-- **Mostly eating out:** every night is a dinner out unless someone switches it to cooking. Groceries leaves the tab bar (Home links to it during the trip: "Picking up snacks or drinks?"), and the grocery card on Home is left out. Wording follows: "so reservations fit everyone" instead of "so the cooks can plan."
+- **Mostly eating out:** every night is a dinner out unless someone switches it to cooking. Each day also gets **Breakfast** and **Lunch**, right under who's arriving or leaving (checkout day included): restaurant, time, Map link, optional reservation or menu link, and who booked it. An unplanned one is a single "Not planned" line with an Add button. During the trip, Home shows today's planned breakfast and lunch under "Eating today", above Tonight (and on checkout day, under Checkout day). Breakfast and lunch are kept on the day's dinner record, so they stay put if the trip's setting changes, and show again if it's switched back to eating out. Groceries leaves the tab bar (Home links to it during the trip: "Picking up snacks or drinks?"), and the grocery card on Home is left out. Wording follows: "so reservations fit everyone" instead of "so the cooks can plan."
 - **A mix of both:** nights are cooking unless someone switches them to eating out.
 With eating out or a mix, Home's "Paid for something?" card has one-tap names (Uber, Dinner, Drinks, Coffee, Tickets) that fill in what it was and jump to the amount. The questionnaire's ideas step adds "Places to eat count too." Someone who booked a dinner out sees it on Home under "What you signed up for."
 
@@ -148,7 +148,7 @@ Opened as plain links with the amount filled in. Verify each format still works 
 ## Data (one trip = everything below scoped to that trip)
 - trip: name, house name, address, type of trip, how you're eating dinner (cook, out or mix), start, end, music (song request link; playlists, each with a name and optional Spotify and Apple Music links), packing categories (ordered), grocery sections learned from people's fixes (item name → section), house info, edit PIN hash (optional)
 - households: name, color, adults, kids, kids' ages, food needs, payment handles, packed (ids of shared items the household has packed)
-- dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by
+- dinners: date, makers, meal, drink; eating out (yes/no, blank means the trip's setting decides), restaurant, time, reservation or menu link, booked by; breakfast and lunch out (each: restaurant, time, link, booked by)
 - food ideas: no longer used (older trips may still have some; they're kept in backups)
 - ideas: title, note, link, suggested by, votes (household ids), day, time
 - items: kind (packing, grocery, or personal for a household's own items), owner (personal only), category (packing category; blank otherwise), section (grocery section, only once someone picks one), name, claimed by (list), checked (bought, or packed for personal items)
