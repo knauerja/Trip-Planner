@@ -929,26 +929,52 @@ function expFilter(){
   const btn=(id,label)=>`<button class="b small${expBy===id?'':' ghost'}" data-act="expby" data-id="${esc(id)}" aria-pressed="${expBy===id}">${id?dotOf(id):''}${esc(label)}</button>`;
   return `<div class="hhfilter" role="group" aria-label="Show expenses for">${btn('','Everyone')}${cs.map(c=>btn(c.id,c.name+(c.id===me?' (you)':''))).join('')}</div>`;
 }
+/* Paid and share are kept apart everywhere on this screen:
+   Paid  = what a household put down for the group (the full price of things they bought).
+   Share = their part of the group's costs (what they owe for the trip).
+   Paid minus share, adjusted for payments already sent, is what they get back or owe. */
+const balWord=(b,you)=>b>0.005?(you?'You get back ':'Gets back ')+money(b):b<-0.005?(you?'You owe ':'Owes ')+money(-b):'All square';
+function paidVsShare(ids,k){
+  const anyPay=S.payments.some(p=>!p.house);
+  let h=`<div class="mcard"><div class="t">Paid vs. share</div><div class="hint" style="margin:2px 0 8px"><b>Paid</b> is what each ${HH('household','person')} bought for the group. <b>Share</b> is their part of the costs. The difference is what they get back or owe.</div><div class="pvs"><span class="h p">Paid</span><span class="h s">Share</span><span class="h">Balance</span>`;
+  for(const id of ids){const b=k.bal[id];
+    h+=`<button class="pvsname" data-act="expby" data-id="${esc(id)}">${dotOf(id)} ${esc(nameOf(id))}${id===me?' <span class="hint">(you)</span>':''}</button><span class="paid">${money(k.paid[id])}</span><span class="share">${money(k.share[id])}</span><span class="${b>0.005?'pos':''}">${b>0.005?'gets '+money(b):b<-0.005?'owes '+money(-b):'even'}</span>`}
+  return h+`</div><div class="hint" style="margin-top:8px">Not counting the ${ST().lower}.${anyPay?' Balance includes payments already sent.':''} Tap a name to see the details.</div></div>`;
+}
 function vExpenses(){
   let h=banner()+moneyNav()+band('Expenses','mon');
   if(!households().length)return h+'<a class="b" href="#setup">'+HH('Add households','Add people')+'</a>';
   if(draft)h+=expenseForm();else if(!readOnly)h+='<div class="bar"><button class="b" data-act="newexp">+ Add an expense</button></div>';
   const all=[...S.expenses].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
   if(!all.length)return h+'<p class="empty">No expenses yet.</p>';
-  const ids=households().map(c=>c.id);
+  const ids=households().map(c=>c.id),k=calcEx();
   if(expBy&&!ids.includes(expBy))expBy='';
   h+=expFilter();
-  const mine=expBy?expensesFor(expBy,ids,all):null,parts=new Map((mine?mine.rows:[]).map(r=>[r.e,r]));
-  const list=mine?mine.rows.map(r=>r.e):all;
-  if(mine){const you=expBy===me,b=r2(mine.paid-mine.share);
-    h+=card(`<div class="t">${dotOf(expBy)} ${esc(nameOf(expBy))}${you?' <span class="hint">(you)</span>':''}</div><dl class="kv"><dt>Paid for the group</dt><dd>${money(mine.paid)}</dd><dt>${you?'Your':'Their'} share</dt><dd>${money(mine.share)}</dd><dt>Difference</dt><dd>${b>0.005?'Paid '+money(b)+' more than '+(you?'your':'their')+' share':b<-0.005?'Paid '+money(-b)+' less than '+(you?'your':'their')+' share':'Even'}</dd></dl><div class="hint">Not counting the ${ST().lower}. Payments already sent are on <a href="#balances">Settle up</a>.</div>`);
-    if(!list.length)h+=`<p class="empty">${esc(nameOf(expBy))} ${you?"aren't":"isn't"} in on any expenses yet.</p>`;
+  const whoLine=e=>{const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0);
+    return inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>'};
+  const acts=e=>readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`;
+  const title=e=>`${e.house?'<span class="chip">'+ST().noun+'</span> ':''}${esc(e.item)}`;
+  if(!expBy){
+    if(ids.length>1)h+=paidVsShare(ids,k);
+    for(const e of all)h+=`<div class="row"><div><div class="t">${title(e)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${whoLine(e)}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${acts(e)}</div>`;
+    return h+`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`;
   }
-  for(const e of list){const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0),r=parts.get(e);
-    const who=inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>';
-    const part=r?` · <b>${expBy===me?'your':'their'} part ${money(r.part)}</b>`:'';
-    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">'+ST().noun+'</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}${part}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
-  return h+(mine?'':`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`);
+  // One household: what they paid, then their share, as two separate lists.
+  const you=expBy===me,nm=esc(nameOf(expBy)),mine=expensesFor(expBy,ids,all),b=k.bal[expBy];
+  const paidRows=mine.rows.filter(r=>r.payer&&!r.e.house),shareRows=mine.rows.filter(r=>r.part>0&&!r.e.house),house=mine.rows.some(r=>r.e.house);
+  h+=`<div class="pvstiles"><div class="tile paid"><span>${you?'You':nm} paid</span><b>${money(mine.paid)}</b><small>bought for the group</small></div><div class="tile share"><span>${you?'Your':'Their'} share</span><b>${money(mine.share)}</b><small>${you?'your':'their'} part of the costs</small></div></div>`;
+  h+=card(`<div class="t">${balWord(b,you)}</div><div class="m">${money(mine.paid)} paid − ${money(mine.share)} share${k.sent[expBy]>0.005?' + '+money(k.sent[expBy])+' already sent':''}${k.recv[expBy]>0.005?' − '+money(k.recv[expBy])+' already received':''}. <a href="#balances">Settle up</a></div>`);
+  h+=`<h3 class="rh"><span class="tag paid">Paid</span> ${you?'What you paid for':'What '+nm+' paid for'}</h3>`;
+  if(!paidRows.length)h+=`<p class="empty">Nothing yet.</p>`;
+  for(const r of paidRows)h+=`<div class="row"><div><div class="t">${title(r.e)}</div><div class="m">${fmtDate(r.e.date)} · ${whoLine(r.e)}</div></div><div class="a paid">${money(Number(r.e.amount)||0)}</div>${acts(r.e)}</div>`;
+  if(paidRows.length)h+=`<div class="total"><span>Paid</span><span>${money(mine.paid)}</span></div>`;
+  h+=`<h3 class="rh"><span class="tag share">Share</span> ${you?'Your':nm+"'s"} part of each expense</h3>`;
+  if(!shareRows.length)h+=`<p class="empty">${you?"You aren't":nm+" isn't"} in on any expenses yet.</p>`;
+  for(const r of shareRows){const sh=Number((r.e.shares||{})[expBy])||0;
+    h+=`<div class="row"><div><div class="t">${title(r.e)}</div><div class="m">${fmtDate(r.e.date)} · ${money(Number(r.e.amount)||0)} paid by ${r.e.paidBy===expBy?(you?'you':nm):esc(nameOf(r.e.paidBy))}${sh!==1?' · '+sh+' shares':''}</div></div><div class="a share">${money(r.part)}</div></div>`}
+  if(shareRows.length)h+=`<div class="total"><span>Share</span><span>${money(mine.share)}</span></div>`;
+  if(house)h+=`<p class="hint">The ${ST().lower} has its own payment plan on the <a href="#house">${ST().noun}</a> tab.</p>`;
+  return h;
 }
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act=expby]');if(!b)return;expBy=b.dataset.id||'';
   if(view==='expenses')render();else location.hash='#expenses'});
