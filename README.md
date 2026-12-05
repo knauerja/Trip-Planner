@@ -18,7 +18,7 @@ It started with a few close groups of friends (from growing up together, and fro
 | Agenda | One card per day: who's arriving, what's planned, and dinner (who's cooking, or where you're eating out, plus breakfast and lunch on eating-out trips). Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
 | Packing | Two views: Our packing (your household's checklist, with packed checkboxes and items only your household sees) and Everyone's list (who's bringing what, by category, with a Needs someone filter) |
 | Groceries | One running list of what to buy, sorted automatically into store sections (Produce, Dairy & eggs, ...), checked off at the store. "I'm heading to the store" lets everyone add things while someone's shopping |
-| Money | Settle up (who pays whom, plus payment history), Expenses, and the House payment plan. Expenses can also be added in two taps from Home |
+| Money | Settle up (who pays whom, plus payment history), Expenses (for everyone, or one household at a time with their part of each), and the House payment plan. Expenses can also be added in two taps from Home |
 | Trip setup | Dates, where you're staying, type of trip (changes the banner), how you're eating, splitting by household or person, music, house info, households, edit PIN, copy a trip, backups |
 
 ## How it works

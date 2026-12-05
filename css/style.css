@@ -506,3 +506,4 @@ body.mealsout #tabs a[data-v=groceries]{display:none}
 .stat b{display:block;font-size:22px;line-height:1.2}.stat span{font-size:12px;color:var(--soft)}
 .rh{font-size:15px;margin:16px 0 4px}
 .rline{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line);align-items:baseline}
+.hhfilter{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.hhfilter .b{display:inline-flex;align-items:center;gap:5px}

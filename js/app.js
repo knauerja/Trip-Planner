@@ -3,7 +3,7 @@
 // Money math lives in money.js. Saving and loading lives in store.js.
 // The ?v=__VERSION__ on imports is replaced with the release number when GitHub
 // publishes the site (.github/workflows/deploy.yml), so phones never mix old and new files.
-import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2 } from './money.js?v=__VERSION__';
+import { settle, houseCalc as houseMath, payUrls, PART_NAMES, r2, expensesFor } from './money.js?v=__VERSION__';
 import * as backend from './store.js?v=__VERSION__';
 
 // The name people see for the app. Also set in index.html (title, home-screen label, link preview)
@@ -854,7 +854,7 @@ function vBalances(){
   }
   h+=band(HH('Each household','Each person'),'mon',`Trip spending so far, not counting the house: ${money(k.total)}`)+'<div class="cards">';
   for(const c of cs){const b=k.bal[c.id];
-    h+=`<div class="card" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}</h3><div class="bal ${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Gets back '+money(b):b<-0.005?'Pays '+money(-b):'Even'}</div><dl><dt>Paid for the group</dt><dd>${money(k.paid[c.id])}</dd><dt>Their share</dt><dd>${money(k.share[c.id])}</dd><dt>Sent to others</dt><dd>${money(k.sent[c.id])}</dd><dt>Received</dt><dd>${money(k.recv[c.id])}</dd></dl></div>`}
+    h+=`<div class="card" style="--c:${colorOf(c.id)}"><h3>${esc(c.name)}</h3><div class="bal ${b>0.005?'pos':b<-0.005?'neg':''}">${b>0.005?'Gets back '+money(b):b<-0.005?'Pays '+money(-b):'Even'}</div><dl><dt>Paid for the group</dt><dd>${money(k.paid[c.id])}</dd><dt>Their share</dt><dd>${money(k.share[c.id])}</dd><dt>Sent to others</dt><dd>${money(k.sent[c.id])}</dd><dt>Received</dt><dd>${money(k.recv[c.id])}</dd></dl><button class="b ghost small" data-act="expby" data-id="${esc(c.id)}" style="margin-top:8px">See ${c.id===me?'your':'their'} expenses</button></div>`}
   return h+'</div>'+paymentHistory();
 }
 /** Bottom of Settle up: money households have sent each other, and a way to record one. */
@@ -921,18 +921,37 @@ function expenseForm(){
   ${draft.mode==='custom'?'<div class="bar"><button type="button" class="b ghost small" data-act="allone">Reset to 1 each</button></div>':''}</div>
   <div class="bar" style="margin:0"><button class="b" type="submit">${editing?'Save changes':draft.house?'Add the '+ST().lower+' cost':'Add expense'}</button><button type="button" class="b ghost" data-act="cancel">Cancel</button></div></form>`;
 }
+/* Expenses can be shown for one household: what they paid for and what they're in on, with
+   their part of each. expBy is that household's id, or '' for everyone. */
+let expBy='';
+function expFilter(){
+  const cs=households();if(cs.length<2)return'';
+  const btn=(id,label)=>`<button class="b small${expBy===id?'':' ghost'}" data-act="expby" data-id="${esc(id)}" aria-pressed="${expBy===id}">${id?dotOf(id):''}${esc(label)}</button>`;
+  return `<div class="hhfilter" role="group" aria-label="Show expenses for">${btn('','Everyone')}${cs.map(c=>btn(c.id,c.name+(c.id===me?' (you)':''))).join('')}</div>`;
+}
 function vExpenses(){
   let h=banner()+moneyNav()+band('Expenses','mon');
   if(!households().length)return h+'<a class="b" href="#setup">'+HH('Add households','Add people')+'</a>';
   if(draft)h+=expenseForm();else if(!readOnly)h+='<div class="bar"><button class="b" data-act="newexp">+ Add an expense</button></div>';
-  const list=[...S.expenses].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
-  if(!list.length)return h+'<p class="empty">No expenses yet.</p>';
+  const all=[...S.expenses].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.createdAt||0)-(a.createdAt||0));
+  if(!all.length)return h+'<p class="empty">No expenses yet.</p>';
   const ids=households().map(c=>c.id);
-  for(const e of list){const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0);
+  if(expBy&&!ids.includes(expBy))expBy='';
+  h+=expFilter();
+  const mine=expBy?expensesFor(expBy,ids,all):null,parts=new Map((mine?mine.rows:[]).map(r=>[r.e,r]));
+  const list=mine?mine.rows.map(r=>r.e):all;
+  if(mine){const you=expBy===me,b=r2(mine.paid-mine.share);
+    h+=card(`<div class="t">${dotOf(expBy)} ${esc(nameOf(expBy))}${you?' <span class="hint">(you)</span>':''}</div><dl class="kv"><dt>Paid for the group</dt><dd>${money(mine.paid)}</dd><dt>${you?'Your':'Their'} share</dt><dd>${money(mine.share)}</dd><dt>Difference</dt><dd>${b>0.005?'Paid '+money(b)+' more than '+(you?'your':'their')+' share':b<-0.005?'Paid '+money(-b)+' less than '+(you?'your':'their')+' share':'Even'}</dd></dl><div class="hint">Not counting the ${ST().lower}. Payments already sent are on <a href="#balances">Settle up</a>.</div>`);
+    if(!list.length)h+=`<p class="empty">${esc(nameOf(expBy))} ${you?"aren't":"isn't"} in on any expenses yet.</p>`;
+  }
+  for(const e of list){const sh=e.shares||{},inn=ids.filter(i=>Number(sh[i])>0),r=parts.get(e);
     const who=inn.length===ids.length&&inn.every(i=>Number(sh[i])===Number(sh[ids[0]]))?'Everyone, evenly':inn.length?inn.map(i=>esc(nameOf(i))+(Number(sh[i])!==1?' ×'+esc(sh[i]):'')).join(', '):'<b class="neg">No one picked</b>';
-    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">'+ST().noun+'</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
-  return h+`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`;
+    const part=r?` · <b>${expBy===me?'your':'their'} part ${money(r.part)}</b>`:'';
+    h+=`<div class="row"><div><div class="t">${e.house?'<span class="chip">'+ST().noun+'</span> ':''}${esc(e.item)}</div><div class="m">${fmtDate(e.date)} · paid by ${esc(nameOf(e.paidBy))} · ${who}${part}</div></div><div class="a">${money(Number(e.amount)||0)}</div>${readOnly?'':`<div class="acts"><button class="b ghost small" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button class="b danger small" data-act="del" data-col="expenses" data-id="${esc(e.id)}">Delete</button></div>`}</div>`}
+  return h+(mine?'':`<div class="total"><span>Total</span><span>${money(expTotal())}</span></div>`);
 }
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act=expby]');if(!b)return;expBy=b.dataset.id||'';
+  if(view==='expenses')render();else location.hash='#expenses'});
 
 /* ---------- Setup ---------- */
 function vSetup(){

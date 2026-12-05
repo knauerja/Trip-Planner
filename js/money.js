@@ -93,6 +93,28 @@ export function settle(ids, expenses, payments) {
 }
 
 /** Names for each installment, by how many there are. */
+/**
+ * One household's view of the expenses: every expense they paid for or have a part in,
+ * with their part of each. paid and share match settle() (the house is left out of both,
+ * as are expenses with no one picked), so the totals agree with Settle up.
+ */
+export function expensesFor(id, ids, expenses) {
+  const rows = [];
+  let paid = 0, share = 0;
+  for (const e of expenses || []) {
+    const amt = Number(e.amount) || 0, sh = e.shares || {};
+    const totalShares = ids.reduce((s, i) => s + (Number(sh[i]) || 0), 0);
+    const part = totalShares > 0 ? amt * (Number(sh[id]) || 0) / totalShares : 0;
+    const payer = e.paidBy === id;
+    if (!payer && part <= 0) continue;
+    rows.push({ e, payer, part: r2(part) });
+    if (e.house || totalShares <= 0 || !ids.includes(e.paidBy)) continue;
+    if (payer) paid += amt;
+    share += part;
+  }
+  return { rows, paid: r2(paid), share: r2(share) };
+}
+
 export const PART_NAMES = {
   1: ['Full amount'],
   2: ['First half', 'Second half'],

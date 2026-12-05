@@ -1,6 +1,6 @@
 // Tests for js/money.js. The first three come straight from SPEC.md, "Test cases".
 import { test, eq, ok } from './harness.js';
-import { settle, houseCalc, cleanHandle, payUrls } from '../js/money.js';
+import { settle, houseCalc, cleanHandle, payUrls, expensesFor } from '../js/money.js';
 
 const even = ids => Object.fromEntries(ids.map(i => [i, 1]));
 const find = (list, from, to) => list.find(p => p.from === from && p.to === to);
@@ -161,4 +161,26 @@ test('Payment links have the amount filled in', () => {
     'https://cash.app/$kara/31.00',
     'https://paypal.me/banjo/31.00',
   ], 'links');
+});
+
+// ---------- One household's expenses (Expenses screen, "Show by household") ----------
+test("By household: each one's paid and share match Settle up, and their list is right", () => {
+  const ids = ['A', 'B', 'C'];
+  const expenses = [
+    { id: 'zoo', amount: 90, paidBy: 'A', shares: { A: 2, B: 1, C: 0 } },
+    { id: 'pizza', amount: 60, paidBy: 'B', shares: even(ids) },
+    { id: 'kayak', amount: 40, paidBy: 'C', shares: { C: 1 } },      // only C's own
+    { id: 'house', amount: 3000, paidBy: 'A', house: true, shares: even(ids) },
+    { id: 'nobody', amount: 25, paidBy: 'B', shares: {} },          // no one picked
+  ];
+  const k = settle(ids, expenses, []);
+  for (const id of ids) {
+    const v = expensesFor(id, ids, expenses);
+    eq([v.paid, v.share], [Math.round(k.paid[id] * 100) / 100, Math.round(k.share[id] * 100) / 100], id + ' totals');
+  }
+  const a = expensesFor('A', ids, expenses);
+  eq(a.rows.map(r => [r.e.id, r.payer, r.part]), [['zoo', true, 60], ['pizza', false, 20], ['house', true, 1000]], "A's list");
+  const b = expensesFor('B', ids, expenses);
+  eq(b.rows.map(r => r.e.id), ['zoo', 'pizza', 'house', 'nobody'], "B's list includes what they paid, even with no one picked");
+  eq(expensesFor('C', ids, expenses).rows.map(r => r.e.id), ['pizza', 'kayak', 'house'], "C isn't in on the zoo");
 });
