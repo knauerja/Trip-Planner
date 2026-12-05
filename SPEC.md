@@ -36,7 +36,9 @@ Changes with the trip's dates, so the most useful things are on top at each stag
   - **What you signed up for:** their dinner nights (with headcount and food needs), what they're bringing, their travel.
   - **Your crew** (editable) and **House info**.
 - **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (Copy buttons for wifi; the door code has none, since it's typed on a keypad); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and a button for the list; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
-- **After the trip ("Settle up"):** what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
+- **After the trip ("That's a wrap"):** a **Trip recap**, then what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
+  - The recap shows number tiles (nights, households or people, dinners, plans, and what was spent together, when there's any), every dinner with who made it or where you ate out, the plans that were on a day, and the group favorite (the idea with the most votes from current households; ties go to the one suggested first). Empty nights and checkout day are left out.
+  - **Share as a picture** draws the recap as a 1080 × 1350 image. Phones open the share sheet (Messages, WhatsApp, Photos); elsewhere the picture downloads. Nothing is sent anywhere by the app.
 - **"Paid for something?" (every phase):** what, amount, Add. Paid by this household, split evenly across all households, with a confirmation ("Added Kayak rental, $120.00, split evenly"). "More options" opens the full expense form.
 
 ### 2. Agenda (called "Days" before)

@@ -50,6 +50,7 @@ function applyTheme(t){
 }
 import { SECTIONS, SECTION_KEYS, guessSection, guessPackGroup, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
 import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor } from './plan.js?v=__VERSION__';
+import { tripRecap } from './recap.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -163,7 +164,7 @@ function houseInfoHtml(){if(readOnly&&pinState!=='none')return'<p class="empty">
 /* ---------- Home: changes with the calendar ----------
    Before the trip: "Getting ready"  (countdown, your to-dos, what the group still needs)
    During the trip: "Today"          (door code and wifi, tonight's dinner, today's plans, groceries)
-   After the trip:  "Settle up"      (who owes what)
+   After the trip:  "That's a wrap"  (trip recap, then who owes what)
    Each part is its own small function, so it's easy to move things around. */
 
 /** 'before', 'during' or 'after' the trip, from its dates. */
@@ -220,7 +221,7 @@ function homeHeader(phase){
     const n=daysBetween(s.start,t)+1,total=tripDays().length;
     return band(`Today, ${WD[pd(t).getDay()]}`,'grn',`Day ${n} of ${total}${who?' · '+who:''}.${notYou}`);
   }
-  return band('Settle up','grn',`Thanks for a great trip${who?', '+who:''}. Here's where the money stands.${notYou}`);
+  return band("That's a wrap",'grn',`Thanks for a great trip${who?', '+who:''}. Here's the recap and where the money stands.${notYou}`);
 }
 
 function householdPicker(){
@@ -353,6 +354,74 @@ function shopAndSpend(){
 }
 
 /** After the trip: what's left to do once everyone's square. */
+/* ---------- Trip recap (Home, after the trip) ----------
+   A keepsake: nights, dinners and who made them, the plans, the group's favorite idea and what
+   was spent together. "Share as a picture" draws it for the group chat. The rules for what
+   counts are in js/recap.js (tested). */
+const recapData=()=>tripRecap({days:tripDays(),dinners:S.dinners,ideas:S.ideas,mealsOut:mealsOf(S.settings)==='out',ids:ids()});
+const roundMoney=n=>'$'+Math.round(n).toLocaleString('en-US');
+function recapStats(R){const n=households().length,spent=expTotal();
+  const st=[[R.nights,plural(R.nights,'night')],[n,HH(plural(n,'household'),plural(n,'person','people'))]];
+  if(R.meals.length)st.push([R.meals.length,plural(R.meals.length,'dinner')]);
+  if(R.plans.length)st.push([R.plans.length,plural(R.plans.length,'plan')]);
+  if(spent>0)st.push([roundMoney(spent),'spent together']);
+  return st}
+const mealLine=m=>m.out?'Out at '+m.title:(m.title||'Dinner')+(m.by?' · '+nameOf(m.by):'');
+function recapSection(){
+  const R=recapData();
+  let inner=`<div class="stats">${recapStats(R).map(([v,l])=>`<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+  if(R.meals.length)inner+=`<h3 class="rh">Dinners</h3>`+R.meals.map(m=>`<div class="rline"><span class="m">${fmtDay(m.day)}</span><span>${m.out?'Out at '+esc(m.title):`${m.title?esc(m.title):'<span class="blank">Dinner</span>'}${m.by?' '+chipOf(m.by):''}`}</span></div>`).join('');
+  if(R.plans.length)inner+=`<h3 class="rh">What we did</h3>`+R.plans.map(p=>`<div class="rline"><span class="m">${fmtDay(p.day)}</span><span>${esc(p.title)}</span></div>`).join('');
+  if(R.favorite)inner+=`<h3 class="rh">Group favorite</h3><div>${esc(R.favorite.title)} <span class="m">· ${R.favorite.votes} ${plural(R.favorite.votes,'vote')}</span></div>`;
+  inner+=`<div class="bar" style="margin:12px 0 0"><button class="b small" data-act="recappic">Share as a picture</button></div>`;
+  return sec('Trip recap')+card(inner,' id="recap"');
+}
+/** Fit text into a width, cutting it with "…" if needed. */
+function fitText(ctx,t,w){t=String(t);if(ctx.measureText(t).width<=w)return t;while(t&&ctx.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+/** The recap as a 1080 × 1350 picture, sized for a group text or Instagram. */
+function drawRecap(){
+  const R=recapData(),s=S.settings||{},W=1080,H=1350,P=72,F='-apple-system, system-ui, "Segoe UI", sans-serif';
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const C={bg:'#faf5ec',ink:'#20303a',soft:'#62737c',card:'#ffffff',line:'#ebe2d2',sea1:'#5fc3cf',sea3:'#0f6f7a',sun:'#ffe08a',grn:'#e2efdc',yel:'#fdf0c8',lav:'#e6dff3'};
+  x.fillStyle=C.bg;x.fillRect(0,0,W,H);
+  // Header: the trip name on the app's sea colors, with a little sun.
+  const g=x.createLinearGradient(0,0,0,330);g.addColorStop(0,C.sea1);g.addColorStop(1,C.sea3);x.fillStyle=g;x.fillRect(0,0,W,330);
+  x.fillStyle=C.sun;x.beginPath();x.arc(W-140,110,52,0,Math.PI*2);x.fill();
+  x.fillStyle='#ffffff';x.font=`800 76px ${F}`;x.fillText(fitText(x,s.name||APP_NAME,W-P*2-140),P,170);
+  const yr=String(s.start||'').slice(0,4),range=fmtRange(s.start,s.end);
+  x.font=`500 40px ${F}`;x.fillText(fitText(x,[range&&range+(yr?', '+yr:''),s.place].filter(Boolean).join(' · '),W-P*2),P,240);
+  // Stats in a row of tiles.
+  const st=recapStats(R),gap=16,tw=(W-P*2-gap*(st.length-1))/st.length;let y=380;
+  st.forEach(([v,l],i)=>{const tx=P+i*(tw+gap);x.fillStyle=C.card;x.beginPath();x.roundRect(tx,y,tw,150,24);x.fill();
+    x.fillStyle=C.ink;x.textAlign='center';x.font=`800 ${String(v).length>6?44:56}px ${F}`;x.fillText(fitText(x,v,tw-20),tx+tw/2,y+80);
+    x.fillStyle=C.soft;let fs=26;do{x.font=`500 ${fs}px ${F}`}while(x.measureText(l).width>tw-16&&--fs>18);x.fillText(fitText(x,l,tw-16),tx+tw/2,y+122);x.textAlign='left'});
+  y+=210;
+  // Lists, as many lines as fit above the footer.
+  const bottom=H-120,list=(title,rows)=>{if(!rows.length||y+110>bottom)return;
+    x.fillStyle=C.sea3;x.font=`800 34px ${F}`;x.fillText(title,P,y);y+=54;
+    for(const [day,text] of rows){if(y>bottom){break}
+      x.fillStyle=C.soft;x.font=`600 30px ${F}`;x.fillText(day,P,y);
+      x.fillStyle=C.ink;x.font=`500 32px ${F}`;x.fillText(fitText(x,text,W-P*2-170),P+170,y);y+=48}
+    y+=30};
+  const rest=(n,rows)=>rows.length>n?[...rows.slice(0,n-1),['',`+ ${rows.length-n+1} more`]]:rows;
+  list('Dinners',rest(7,R.meals.map(m=>[fmtDay(m.day),mealLine(m)])));
+  list('What we did',rest(6,R.plans.map(p=>[fmtDay(p.day),p.title])));
+  if(R.favorite&&y+90<=bottom){x.fillStyle=C.sea3;x.font=`800 34px ${F}`;x.fillText('Group favorite',P,y);y+=54;
+    x.fillStyle=C.ink;x.font=`500 32px ${F}`;x.fillText(fitText(x,`${R.favorite.title} (${R.favorite.votes} ${plural(R.favorite.votes,'vote')})`,W-P*2),P,y)}
+  x.fillStyle=C.soft;x.font=`500 28px ${F}`;x.textAlign='center';x.fillText('Planned together with '+APP_NAME,W/2,H-60);
+  return c;
+}
+/** Share the picture (phones), or save it (computers and older phones). */
+async function shareRecap(){
+  const c=drawRecap(),name=(S.settings?.name||'trip').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'trip';
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)return;
+  const file=new File([blob],name+'-recap.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:S.settings?.name||APP_NAME});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act=recappic]');if(b)shareRecap()});
+
 function afterLinks(){
   return sec('Wrapping up')+card(`<div class="m">Save a copy of everything, or start next year's trip with the same ${HH('households','people')} and packing list.</div><div class="bar" style="margin:8px 0 0"><a class="b ghost small" href="#setup">Back up or copy this trip</a></div>`);
 }
@@ -383,6 +452,7 @@ function vMine(){
     if(known){const m=moneyCards(false);if(m)h+=sec('Money','#balances','All money')+m;h+=crewSection()}
     h+=houseSection();
   }else{
+    h+=recapSection();
     if(known)h+=sec('Money','#balances','Settle up')+moneyCards(true)+quickExpense()+crewSection();
     else h+=card('<div class="m">'+HH('Pick your household','Pick your name')+' above to see what you owe or are owed.</div>');
     h+=musicSection('after')+afterLinks();

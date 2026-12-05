@@ -5,16 +5,16 @@ A free, open source planner for groups of friends and families who travel togeth
 It started with a few close groups of friends (from growing up together, and from serving in the Peace Corps together) who plan a get-together every year. The goal is to help people get together, and keep the harmony once they're there.
 
 - **One link, no sign-in.** Start a trip and send the link to your group. Anyone with the link can see and edit it.
-- **From "where should we go?" to "who owes what."** Vote on dates and on places to stay, then plan meals, packing, groceries and plans, then settle up.
+- **From "where should we go?" to "who owes what."** Vote on dates and on places to stay, then plan meals, packing, groceries and plans, then settle up and share a recap.
 - **Phone first.** Made for opening from a group text, with a link preview and an icon for your home screen.
-- **Fits the trip.** A house, hotel, apartment or a friend's place. Cooking together or eating out. Costs split by household (couples and families pay as one) or by person.
+- **Fits the trip.** A rental, a hotel or a friend's place. Cooking together or eating out. Costs split by household (couples and families pay as one) or by person.
 - **Money that adds up.** Split expenses evenly or by shares, see who owes who, pay with one tap (Venmo, Cash App, PayPal), and track the house rental in installments.
 
 ## What's in it
 
 | Screen | What it does |
 | --- | --- |
-| Home | Before anything's booked: "When works?" (a dates poll) and "Where should we stay?" (a shortlist of places with prices per household and votes). Then it changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
+| Home | Before anything's booked: "When works?" (a dates poll) and "Where should we stay?" (a shortlist of places with prices per household and votes). Then it changes with the calendar. Before the trip: a countdown, your to-dos and what the group still needs. During: door code and wifi, tonight's dinner, today's plans. After: a trip recap (dinners and who made them, what you did, the group favorite, what you spent) you can share as a picture, and who owes what. Plus the trip's playlists (Spotify and Apple Music) and a link to suggest songs |
 | Agenda | One card per day: who's arriving, what's planned, and dinner (who's cooking, or where you're eating out, plus breakfast and lunch on eating-out trips). Plus Ideas (suggest things to do and vote them up) and Travel (who's driving or flying, and when) |
 | Packing | Two views: Our packing (your household's checklist, with packed checkboxes and items only your household sees) and Everyone's list (who's bringing what, by category, with a Needs someone filter) |
 | Groceries | One running list of what to buy, sorted automatically into store sections (Produce, Dairy & eggs, ...), checked off at the store. "I'm heading to the store" lets everyone add things while someone's shopping |
@@ -42,7 +42,7 @@ For the curious. In short: the website is just files, the trips live in a small 
 
 **7. Starting trips is rate-limited** (by a fingerprint of the address it comes from, not the address itself), to slow down spam.
 
-**8. Tests run on every change.** GitHub checks the money math, the grocery and packing sorting, the dates poll, places and carpool rules, how saves decide what to send, and that no secret key ever ends up in the code.
+**8. Tests run on every change.** GitHub checks the money math, the grocery and packing sorting, the dates poll, places and carpool rules, the trip recap, how saves decide what to send, and that no secret key ever ends up in the code.
 
 ## Privacy and security
 
@@ -109,6 +109,7 @@ It's plain HTML, CSS and JavaScript with no build step and no dependencies.
 | `js/store.js` | Saving and loading (Supabase, or practice mode) |
 | `js/savediff.js` | Which fields of a record changed, so saves send only what's needed |
 | `js/plan.js` | The dates poll, places shortlist and carpool rules |
+| `js/recap.js` | What goes in the trip recap shown after the trip |
 | `config.js` | Your Supabase address and public key |
 | `manifest.webmanifest`, `icons/` | The home screen icon and the picture shown when a link is pasted into a text |
 | `tools/make-images.html` | Draws those images; open it on the local server to change them |
@@ -126,7 +127,7 @@ python3 -m http.server 8000
 Then go to http://localhost:8000. Press Control-C in Terminal to stop.
 
 **Tests.**
-- **Money math, sorting, voting, carpools and key safety:** open http://localhost:8000/tests/ while the server above is running, or run `node tests/run.mjs` if you have Node. GitHub runs these automatically on every change (see the **Actions** tab).
+- **Money math, sorting, voting, carpools, the recap and key safety:** open http://localhost:8000/tests/ while the server above is running, or run `node tests/run.mjs` if you have Node. GitHub runs these automatically on every change (see the **Actions** tab).
 - **Database privacy:** after setting up Supabase, run `python3 tests/check_security.py`. It acts like a stranger without a link and checks that they can't list, read or change anything. Each run leaves one small test trip that nobody can see.
 
 ## License

@@ -6,6 +6,7 @@ import './config.test.js';
 import './grocery.test.js';
 import './packing.test.js';
 import './plan.test.js';
+import './recap.test.js';
 
 const results = await runAll();
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.pass ? '' : '\n      ' + r.error}`);

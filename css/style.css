@@ -499,3 +499,10 @@ body.mealsout #tabs a[data-v=groceries]{display:none}
 .chip.booked{background:var(--gets);color:var(--card)}
 .checkrow{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
 .checkrow input{width:20px;height:20px;margin:0}
+
+/* Trip recap (Home, after the trip) */
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{flex:1 1 78px;background:var(--grn);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:22px;line-height:1.2}.stat span{font-size:12px;color:var(--soft)}
+.rh{font-size:15px;margin:16px 0 4px}
+.rline{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line);align-items:baseline}
