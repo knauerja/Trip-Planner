@@ -1,7 +1,7 @@
 // Tests for js/plan.js (dates poll, places shortlist, carpools) and for how
 // js/savediff.js decides what to send when a record is saved.
 import { test, eq, ok } from './harness.js';
-import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor } from '../js/plan.js';
+import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor, groupTrips } from '../js/plan.js';
 import { changedFields, removedFields } from '../js/savediff.js';
 
 const ids = ['a', 'b', 'c', 'd'];
@@ -73,4 +73,20 @@ test('Saving: a field that was taken out is noticed, so the whole record is save
   eq(removedFields(before, { meals: 'out', name: 'Trip' }), ['deciding'], 'left out');
   eq(removedFields(before, { meals: undefined, name: 'Trip', deciding: true }), ['meals'], 'set to undefined');
   ok(changedFields(before, { meals: 'out', name: 'Trip' }).includes('deciding'), 'a removed field counts as changed');
+});
+
+test('My Trips: happening now, coming up (soonest first, undated last), and past (most recent first)', () => {
+  const trips = [
+    { name: 'Beach 2025', start: '2025-07-01', end: '2025-07-08' },
+    { name: 'No dates yet' },
+    { name: 'Cabin', start: '2027-02-10', end: '2027-02-12' },
+    { name: 'Checking out today', start: '2026-12-01', end: '2026-12-06' },
+    { name: 'NYC', start: '2026-12-20', end: '2026-12-23' },
+    { name: 'San Diego', start: '2026-11-16', end: '2026-11-22' },
+    { name: 'Day trip, no end', start: '2026-12-06' },
+  ];
+  const g = groupTrips(trips, '2026-12-06');
+  eq(g.now.map(t => t.name), ['Checking out today', 'Day trip, no end'], 'now');
+  eq(g.soon.map(t => t.name), ['NYC', 'Cabin', 'No dates yet'], 'coming up');
+  eq(g.past.map(t => t.name), ['San Diego', 'Beach 2025'], 'past');
 });

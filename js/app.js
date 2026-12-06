@@ -49,7 +49,7 @@ function applyTheme(t){
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEME_BAR[t][matchMedia('(prefers-color-scheme: dark)').matches?1:0];
 }
 import { SECTIONS, SECTION_KEYS, guessSection, guessPackGroup, normalizeItem, sectionLabel } from './grocery.js?v=__VERSION__';
-import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor } from './plan.js?v=__VERSION__';
+import { tallyDates, rankDates, scorePlace, rankPlaces, travelFor, isRidingWith, ridersFor, groupTrips } from './plan.js?v=__VERSION__';
 import { tripRecap } from './recap.js?v=__VERSION__';
 
 const $=s=>document.querySelector(s);
@@ -175,6 +175,8 @@ function tripPhase(){
   return 'during';
 }
 const daysBetween=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+/** Day 1 is check-in day. */
+const dayNum=ds=>daysBetween(S.settings?.start,ds)+1;
 const dinnerOf=d=>S.dinners.find(x=>x.id===d)||{};
 /* Carpools: a household's travel can be mode 'ride' with rideWith = the household they ride
    with. Their times then follow that household's, so a change is made once. One level only:
@@ -366,18 +368,26 @@ function recapStats(R){const n=households().length,spent=expTotal();
   if(R.plans.length)st.push([R.plans.length,plural(R.plans.length,'plan')]);
   if(spent>0)st.push([roundMoney(spent),'spent together']);
   return st}
-const mealLine=m=>m.out?'Out at '+m.title:(m.title||'Dinner')+(m.by?' · '+nameOf(m.by):'');
+const mealLine=m=>m.out?'Out at '+m.title:(m.title||'Dinner')+(m.by?' ('+nameOf(m.by)+')':'');
 function recapSection(){
   const R=recapData();
   let inner=`<div class="stats">${recapStats(R).map(([v,l])=>`<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
-  if(R.meals.length)inner+=`<h3 class="rh">Dinners</h3>`+R.meals.map(m=>`<div class="rline"><span class="m">${fmtDay(m.day)}</span><span>${m.out?'Out at '+esc(m.title):`${m.title?esc(m.title):'<span class="blank">Dinner</span>'}${m.by?' '+chipOf(m.by):''}`}</span></div>`).join('');
-  if(R.plans.length)inner+=`<h3 class="rh">What we did</h3>`+R.plans.map(p=>`<div class="rline"><span class="m">${fmtDay(p.day)}</span><span>${esc(p.title)}</span></div>`).join('');
+  // Day by day: each day once, with what the group did and that night's dinner.
+  if(R.days.length)inner+=`<h3 class="rh">Day by day</h3>`+R.days.map(d=>{const m=d.meal;
+    const items=d.plans.map(p=>`<li>${esc(p.title)}</li>`).join('')+(m?`<li class="din">${m.out?'Dinner out at '+esc(m.title):`Dinner: ${m.title?esc(m.title):'<span class="blank">not named</span>'}${m.by?' '+chipOf(m.by):''}`}</li>`:'');
+    return `<div class="rday"><div class="rdh">${fmtDay(d.day)} <span class="m">· Day ${dayNum(d.day)}</span></div><ul>${items}</ul></div>`}).join('');
   if(R.favorite)inner+=`<h3 class="rh">Group favorite</h3><div>${esc(R.favorite.title)} <span class="m">· ${R.favorite.votes} ${plural(R.favorite.votes,'vote')}</span></div>`;
   inner+=`<div class="bar" style="margin:12px 0 0"><button class="b small" data-act="recappic">Share as a picture</button></div>`;
   return sec('Trip recap')+card(inner,' id="recap"');
 }
 /** Fit text into a width, cutting it with "…" if needed. */
 function fitText(ctx,t,w){t=String(t);if(ctx.measureText(t).width<=w)return t;while(t&&ctx.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'}
+/** Break text into at most max lines that fit a width; the last line gets "…" if cut. */
+function wrapText(ctx,t,w,max){const words=String(t).split(' '),lines=[];let cur='';
+  for(let i=0;i<words.length;i++){const next=cur?cur+' '+words[i]:words[i];
+    if(ctx.measureText(next).width<=w||!cur){cur=next;continue}
+    lines.push(cur);cur=words[i];if(lines.length===max-1){cur=words.slice(i).join(' ');break}}
+  lines.push(fitText(ctx,cur,w));return lines.slice(0,max)}
 /** The recap as a 1080 × 1350 picture, sized for a group text or Instagram. */
 function drawRecap(){
   const R=recapData(),s=S.settings||{},W=1080,H=1350,P=72,F='-apple-system, system-ui, "Segoe UI", sans-serif';
@@ -387,25 +397,27 @@ function drawRecap(){
   // Header: the trip name on the app's sea colors, with a little sun.
   const g=x.createLinearGradient(0,0,0,330);g.addColorStop(0,C.sea1);g.addColorStop(1,C.sea3);x.fillStyle=g;x.fillRect(0,0,W,330);
   x.fillStyle=C.sun;x.beginPath();x.arc(W-140,110,52,0,Math.PI*2);x.fill();
-  x.fillStyle='#ffffff';x.font=`800 76px ${F}`;x.fillText(fitText(x,s.name||APP_NAME,W-P*2-140),P,170);
+  x.fillStyle='#ffffff';const tn=s.name||APP_NAME;let ts=76;do{x.font=`800 ${ts}px ${F}`}while(x.measureText(tn).width>W-P*2-140&&(ts-=4)>48);x.fillText(fitText(x,tn,W-P*2-140),P,170);
   const yr=String(s.start||'').slice(0,4),range=fmtRange(s.start,s.end);
   x.font=`500 40px ${F}`;x.fillText(fitText(x,[range&&range+(yr?', '+yr:''),s.place].filter(Boolean).join(' · '),W-P*2),P,240);
   // Stats in a row of tiles.
   const st=recapStats(R),gap=16,tw=(W-P*2-gap*(st.length-1))/st.length;let y=380;
   st.forEach(([v,l],i)=>{const tx=P+i*(tw+gap);x.fillStyle=C.card;x.beginPath();x.roundRect(tx,y,tw,150,24);x.fill();
-    x.fillStyle=C.ink;x.textAlign='center';x.font=`800 ${String(v).length>6?44:56}px ${F}`;x.fillText(fitText(x,v,tw-20),tx+tw/2,y+80);
+    x.fillStyle=C.ink;x.textAlign='center';let vs=56;do{x.font=`800 ${vs}px ${F}`}while(x.measureText(String(v)).width>tw-20&&(vs-=2)>30);x.fillText(fitText(x,v,tw-20),tx+tw/2,y+80);
     x.fillStyle=C.soft;let fs=26;do{x.font=`500 ${fs}px ${F}`}while(x.measureText(l).width>tw-16&&--fs>18);x.fillText(fitText(x,l,tw-16),tx+tw/2,y+122);x.textAlign='left'});
   y+=210;
-  // Lists, as many lines as fit above the footer.
-  const bottom=H-120,list=(title,rows)=>{if(!rows.length||y+110>bottom)return;
-    x.fillStyle=C.sea3;x.font=`800 34px ${F}`;x.fillText(title,P,y);y+=54;
-    for(const [day,text] of rows){if(y>bottom){break}
-      x.fillStyle=C.soft;x.font=`600 30px ${F}`;x.fillText(day,P,y);
-      x.fillStyle=C.ink;x.font=`500 32px ${F}`;x.fillText(fitText(x,text,W-P*2-170),P+170,y);y+=48}
-    y+=30};
-  const rest=(n,rows)=>rows.length>n?[...rows.slice(0,n-1),['',`+ ${rows.length-n+1} more`]]:rows;
-  list('Dinners',rest(7,R.meals.map(m=>[fmtDay(m.day),mealLine(m)])));
-  list('What we did',rest(6,R.plans.map(p=>[fmtDay(p.day),p.title])));
+  const bottom=H-120;  // keep clear of the footer
+  // Day by day, one block per day: the day on the left, what happened on the right (up to two lines).
+  if(R.days.length){x.fillStyle=C.sea3;x.font=`800 34px ${F}`;x.fillText('Day by day',P,y);y+=54;
+    const tw=W-P*2-190;let shown=0;
+    for(const d of R.days){if(y+48>bottom-(R.favorite?100:0)){break}
+      const m=d.meal,parts=[...d.plans.map(p=>p.title),...(m?[m.out?'Dinner out at '+m.title:'Dinner: '+mealLine(m)]:[])];
+      x.fillStyle=C.soft;x.font=`600 30px ${F}`;x.fillText(fmtDay(d.day),P,y);
+      x.fillStyle=C.ink;x.font=`500 32px ${F}`;
+      const lines=wrapText(x,parts.join(' · '),tw,2);lines.forEach((l,i)=>x.fillText(l,P+190,y+i*42));
+      y+=lines.length*42+18;shown++}
+    if(shown<R.days.length){x.fillStyle=C.soft;x.font=`500 28px ${F}`;x.fillText(`+ ${R.days.length-shown} more ${plural(R.days.length-shown,'day')}`,P+190,y);y+=48}
+    y+=24}
   if(R.favorite&&y+90<=bottom){x.fillStyle=C.sea3;x.font=`800 34px ${F}`;x.fillText('Group favorite',P,y);y+=54;
     x.fillStyle=C.ink;x.font=`500 32px ${F}`;x.fillText(fitText(x,`${R.favorite.title} (${R.favorite.votes} ${plural(R.favorite.votes,'vote')})`,W-P*2),P,y)}
   x.fillStyle=C.soft;x.font=`500 28px ${F}`;x.textAlign='center';x.fillText('Planned together with '+APP_NAME,W/2,H-60);
@@ -511,7 +523,7 @@ function dayCard(ds,isLast){
   const plans=S.ideas.filter(x=>x.day===ds).sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99')));
   const here=a=>households().some(c=>c.id===a.id);
   const{comings,goings}=travelLines(ds);
-  let h=`<div class="iday${isToday?' today':''}${isPast?' past':''}" id="day-${ds}"><div class="dh"><h3>${WD[d.getDay()]}${isToday?' <span class="todaytag">Today</span>':''}</h3><span class="hint">${d.getMonth()+1}/${d.getDate()}</span></div>`;
+  let h=`<div class="iday${isToday?' today':''}${isPast?' past':''}" id="day-${ds}"><div class="dh"><h3>${WD[d.getDay()]}${isToday?' <span class="todaytag">Today</span>':''}</h3><span class="hint">Day ${dayNum(ds)} · ${d.getMonth()+1}/${d.getDate()}</span></div>`;
   for(const line of [...comings,...goings])h+=`<div class="tline">${line}</div>`;
   if(mealsOf(S.settings)==='out')for(const[k,l] of MEAL_SLOTS)h+=slotBlock(ds,k,l);
   for(const x of plans)h+=`<div class="iitem"><div class="tm">${x.time?fmtTime(x.time):''}</div><div><div class="t">${esc(x.title)}</div>${x.note?`<div class="m">${esc(x.note)}</div>`:''}${x.link&&String(x.link).startsWith('https://')?`<div class="m">${linkOf(x.link)}</div>`:''}</div>${readOnly?'':`<button class="x" data-act="unsched" data-id="${esc(x.id)}" aria-label="Take ${esc(x.title)} off this day">×</button>`}</div>`;
@@ -1005,7 +1017,8 @@ function vSetup(){
 /* ---------- Welcome questionnaire ---------- */
 let Q=null;
 const qSkipped=()=>{try{return localStorage.getItem(qKey())==='1'}catch(e){return false}};
-function maybeQuestionnaire(){if(Q||readOnly||qSkipped())return;if(!households().length||!tripDays().length)return;const a=S.travel.find(x=>x.id===me);if(me&&a&&a.onboarded)return;openQ()}
+function maybeQuestionnaire(){if(Q||readOnly||qSkipped())return;if(!households().length||!tripDays().length||tripPhase()==='after')return;  // nothing to plan once the trip is over
+  const a=S.travel.find(x=>x.id===me);if(me&&a&&a.onboarded)return;openQ()}
 function openQ(){const a=S.travel.find(x=>x.id===me)||{},p=profOf(me);Q={step:me?1:0,me,adults:p.adults??(byPerson()?1:2),kids:byPerson()?0:p.kids??0,ages:p.ages||'',needs:p.needs||'',pay:{...(p.pay||{})},mode:a.mode||'drive',rideWith:a.rideWith||'',from:a.from||'',aDate:a.arriveDate||S.settings?.start||'',aTime:a.arriveTime||'',lDate:a.departDate||S.settings?.end||'',lTime:a.departTime||'',note:a.note||'',nights:[],meal:'',claims:[],adds:[],ideas:['','','']};Q.steps=qSteps();Q.step=me?1:0;renderQ()}
 /* Which questions to ask. Steps with nothing to do are left out: no dinner question when
    every night has makers, and no packing question when everything is claimed. If the
@@ -1434,13 +1447,33 @@ function saveTrips(list){try{localStorage.setItem(TRIPS_KEY,JSON.stringify(list.
 function remember(secret,s){saveTrips([{secret,name:s.name||'Trip',place:s.place||'',start:s.start||'',end:s.end||'',theme:themeOf(s)},...myTrips().filter(t=>t.secret!==secret)])}
 function rememberTrip(){if(trip&&S.settings)remember(trip,S.settings)}
 
+/* My Trips, sorted by the calendar: happening now, coming up, then past trips. Only the two most
+   recent past trips show until "Show all" is tapped, so the page stays short over the years.
+   The sorting rules are in js/plan.js (tested). */
+let showAllPast=false;
+const PAST_SHOWN=2;
+const tripDates=t=>{const r=fmtRange(t.start,t.end)||(t.start?fmtDay(t.start):'');return r?r+(t.start?', '+t.start.slice(0,4):''):''};
+const tripCard=(t,when)=>`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(tripDates(t)||'Dates not set')}</span></h3>${t.place||when?`<p>${[t.place?esc(t.place):'',when].filter(Boolean).join(' · ')}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
+function myTripsList(list){
+  const t0=today(),g=groupTrips(list,t0);let h='';
+  if(g.now.length){h+=band('Happening now','grn','');for(const t of g.now)h+=tripCard(t,'')}
+  if(g.soon.length){h+=band('Coming up','blu','');
+    for(const t of g.soon){const n=t.start?daysBetween(t0,t.start):null;h+=tripCard(t,n==null?'':n===1?'Tomorrow':`In ${n} days`)}}
+  if(g.past.length){h+=band('Past trips','lav','');
+    const shown=showAllPast?g.past:g.past.slice(0,PAST_SHOWN);
+    for(const t of shown)h+=`<div class="pasttrip"><a href="#${esc(t.secret)}"><b>${esc(t.name)}</b><span>${esc([tripDates(t),t.place].filter(Boolean).join(' · '))}</span></a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}" aria-label="Remove ${esc(t.name)} from this list">Remove</button></div>`;
+    if(g.past.length>PAST_SHOWN)h+=`<div class="bar"><button class="b ghost small" data-act="allpast">${showAllPast?'Show fewer':`Show all ${g.past.length} past trips`}</button></div>`}
+  return h+'<p class="hint">Trips opened on this device.</p>';
+}
+document.addEventListener('click',ev=>{if(ev.target.closest('[data-act=allpast]')){showAllPast=!showAllPast;renderHome()}});
+
 /* ---------- Home page ---------- */
 let created='';   // secret of a trip just started on this page
 const hhInput=(v='')=>`<input class="ntHH" value="${esc(v)}" placeholder="Name" aria-label="Name" maxlength="60">`;
 function renderHome(){
   document.body.classList.add('home');applyTheme('beach');document.title=APP_NAME;
   $('#tripName').textContent=APP_NAME;
-  $('#tripSub').textContent='Plan a group vacation from one link. Meals, packing, plans and money. No accounts.';
+  $('#tripSub').textContent='Plan a group trip from one link. Dates, places, meals, packing and money. No accounts.';
   let h='';
   h+=updateNote();
   if(backend.configProblem)h+=`<div class="note warn"><b>Setup problem:</b> ${esc(backend.configProblem)}</div>`;
@@ -1451,10 +1484,7 @@ function renderHome(){
   if(firstVisitHere)h+=band('Open your trip','blu','The home screen app keeps its own list of trips, separate from Safari. Paste your trip link once and it will be remembered here.')+openBox;
   // Your trips come first: opening a trip is what people do most. Starting one is rare.
   const list=myTrips();
-  if(list.length&&!created){
-    h+=band('Your trips','blu','Trips opened on this device.');
-    for(const t of list)h+=`<div class="trip" style="--c:var(--act)"><h3><a href="#${esc(t.secret)}" style="color:inherit">${esc(t.name)}</a><span>${esc(fmtRange(t.start,t.end))}</span></h3>${t.place?`<p>${esc(t.place)}</p>`:''}<div class="bar" style="margin:8px 0 0"><a class="b" href="#${esc(t.secret)}">Open</a><button class="b ghost small" data-act="forget" data-s="${esc(t.secret)}">Remove from this list</button></div></div>`;
-  }
+  if(list.length&&!created)h+=myTripsList(list);
   if(!firstVisitHere&&!created)h+=openBox;
   if(created){
     const link=location.origin+location.pathname+'#'+created;

@@ -34,5 +34,9 @@ export function tripRecap({ days, dinners, ideas, mealsOut, ids }) {
     }
   }
   if (favorite) delete favorite.createdAt;
-  return { nights: Math.max(days.length - 1, 0), meals, plans, favorite };
+  // Day by day: each day listed once, with its plans (in time order) and its dinner.
+  // Days with nothing on them are left out.
+  const byDate = days.map(day => ({ day, plans: plans.filter(p => p.day === day).map(({ time, title }) => ({ time, title })),
+    meal: meals.find(m => m.day === day) || null })).filter(d => d.plans.length || d.meal);
+  return { nights: Math.max(days.length - 1, 0), meals, plans, favorite, days: byDate };
 }

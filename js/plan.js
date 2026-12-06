@@ -70,3 +70,24 @@ export function ridersFor(id, travel, ids) {
   return ids.filter(x => { const a = travel.find(t => t.id === x) || {};
     return a.mode === 'ride' && a.rideWith === id && isRidingWith(x, travel, ids); });
 }
+
+/**
+ * My Trips, sorted by the calendar. Dates are 'YYYY-MM-DD'.
+ *   now:  happening today (checkout day counts)
+ *   soon: coming up, soonest first; trips with no dates yet go last, in the order given
+ *   past: over, most recent first
+ * A trip with a start but no end is treated as a one-day trip.
+ */
+export function groupTrips(trips, today) {
+  const now = [], soon = [], undated = [], past = [];
+  for (const t of trips) {
+    const start = t.start || '', end = t.end || start;
+    if (!start) undated.push(t);
+    else if (end < today) past.push(t);
+    else if (start > today) soon.push(t);
+    else now.push(t);
+  }
+  soon.sort((a, b) => a.start.localeCompare(b.start));
+  past.sort((a, b) => (b.end || b.start).localeCompare(a.end || a.start));
+  return { now, soon: [...soon, ...undated], past };
+}

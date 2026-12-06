@@ -20,7 +20,8 @@ A free, open source web app for planning a group vacation in a shared rental hou
 - The link holds an unguessable secret (at least 128 bits, like `/t/8fK2…`). Nobody can list trips or read a trip without its secret. Enforce this on the server or database side (for example, Supabase row level security that checks the secret), not just in the page.
 - Optional edit PIN set by the organizer. Without the PIN the trip is read-only. Off by default.
 - "Who are you?" is a per-device choice (local storage), not a login.
-- Multiple trips: a device remembers trips it has opened ("Your trips" list on the home page, shown above "Start a trip"). Inside a trip, the footer has one "My Trips" link back to that page.
+- Multiple trips: a device remembers trips it has opened, listed on the home page above "Start a trip". Inside a trip, the footer has one "My Trips" link back to that page.
+  - The list is sorted by the calendar: **Happening now** (checkout day counts), **Coming up** (soonest first, with "In 14 days"; trips with no dates yet go last), and **Past trips** (most recent first, as short one-line rows). Only the two most recent past trips show, with "Show all N past trips" for the rest, so the page stays short after years of trips.
 - "Start a new trip from this one": copies households, packing categories and items (unclaimed), with no money.
 - Export a trip to CSV or JSON for backup.
 
@@ -37,12 +38,12 @@ Changes with the trip's dates, so the most useful things are on top at each stag
   - **Your crew** (editable) and **House info**.
 - **During the trip ("Today, Monday · Day 3 of 8"):** door code and wifi first (Copy buttons for wifi; the door code has none, since it's typed on a keypad); tonight's dinner (makers, drink, headcount, food needs, "We'll make it" if open) and a line about tomorrow's; today's plans and who's arriving or leaving; the grocery count with an "Add to the grocery list" box (it confirms where the item went, like "Added Limes to Produce") and a button for the list; any money they owe; Your crew; full House info. On checkout day, "Checkout day" with the checkout time instead of dinner.
 - **After the trip ("That's a wrap"):** a **Trip recap**, then what they owe and what's coming to them, with pay buttons; links to back up the trip or start next year's from it.
-  - The recap shows number tiles (nights, households or people, dinners, plans, and what was spent together, when there's any), every dinner with who made it or where you ate out, the plans that were on a day, and the group favorite (the idea with the most votes from current households; ties go to the one suggested first). Empty nights and checkout day are left out.
+  - The recap shows number tiles (nights, households or people, dinners, plans, and what was spent together, when there's any), then **Day by day**: each day listed once ("Wed 11/18 · Day 3"), with the plans that were on it, in time order, and that night's dinner (who made it, or where you ate out). Days with nothing on them are left out. Then the group favorite (the idea with the most votes from current households; ties go to the one suggested first).
   - **Share as a picture** draws the recap as a 1080 × 1350 image. Phones open the share sheet (Messages, WhatsApp, Photos); elsewhere the picture downloads. Nothing is sent anywhere by the app.
 - **"Paid for something?" (every phase):** what, amount, Add. Paid by this household, split evenly across all households, with a confirmation ("Added Kayak rental, $120.00, split evenly"). "More options" opens the full expense form.
 
 ### 2. Agenda (called "Days" before)
-Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in the order the day happens. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Agenda opens at today's card, marked "Today," with earlier days dimmed.
+Sub-tabs: Days, Ideas, Travel. One card per day, from check-in to checkout, in the order the day happens. Each card shows the weekday, "Day N" (check-in day is Day 1) and the date. (Dinners, Plans and Travel used to be separate tabs; they were merged because they're all about days.) During the trip, Agenda opens at today's card, marked "Today," with earlier days dimmed.
 - **Each day:** who's getting in or heading home that day ("Getting in around 4:00 PM: Zac & Kara"), the timed plans (each can be taken off the day, back to Ideas), "+ Add a plan," and dinner.
 - **Dinner** (every night but the last): makers (a household, Everyone, Takeout, or not decided), meal, fun drink. Nights with no makers say "Needs makers" and have a "We'll make it" button. "Edit" changes all three. The last day shows checkout and the checkout time instead.
 - **Dinner out:** on a night marked as eating out, dinner shows the restaurant, time, a Map link (a map search for the restaurant near the house address), an optional reservation or menu link, and who booked it ("Booked by ●", or "Not booked yet" once a restaurant is picked). It never says "Needs makers" and isn't counted on the Agenda tab. Edit has a "Cooking in / Eating out" switch whenever the trip eats out at all; both plans are kept, so switching back loses nothing.
@@ -143,7 +144,7 @@ Empty text boxes show short, generic hints in light gray ("Something to do," "Al
 Removing an item, idea, expense or payment takes one tap. A note at the bottom ("Removed “Cooler”") offers Undo for 7 seconds, which puts it back exactly as it was, with its claims and packed checks. "Clear checked items" on Groceries works the same way. Removing a household or a packing category still asks you to tap twice.
 
 ## Welcome questionnaire
-Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"). Steps:
+Opens the first time someone visits a trip on a device (bottom sheet, progress bar, "Finish later"), but not once the trip is over (Trip setup can still open it). Steps:
 1. Which household are you?
 2. Who's coming: adults, kids, kids' ages, food needs.
 3. Getting there: driving, flying, or riding with another household; times (not when riding with someone), note.

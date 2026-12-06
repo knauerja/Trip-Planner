@@ -45,5 +45,21 @@ test('Recap: plans on trip days in order; the favorite idea counts only current 
 
 test('Recap: an empty trip has nothing to show and no favorite', () => {
   eq(tripRecap({ days: [], ids, mealsOut: false, dinners: [], ideas: [{ title: 'x', votes: [] }] }),
-    { nights: 0, meals: [], plans: [], favorite: null }, 'empty');
+    { nights: 0, meals: [], plans: [], favorite: null, days: [] }, 'empty');
+});
+
+test('Recap: day by day lists each day once, with its plans in time order and its dinner', () => {
+  const r = tripRecap({ days, ids, mealsOut: false,
+    dinners: [{ id: '2027-06-05', dinner: 'Pizza', chef: 'a' }, { id: '2027-06-07', dinner: 'Tacos', chef: 'b' }],
+    ideas: [
+      { title: 'Kayaking', day: '2027-06-05', time: '14:00' },
+      { title: 'Beach', day: '2027-06-05', time: '09:00' },
+      { title: 'Check out', day: '2027-06-08' },
+    ] });
+  eq(r.days, [
+    { day: '2027-06-05', plans: [{ time: '09:00', title: 'Beach' }, { time: '14:00', title: 'Kayaking' }],
+      meal: { day: '2027-06-05', out: false, title: 'Pizza', by: 'a' } },
+    { day: '2027-06-07', plans: [], meal: { day: '2027-06-07', out: false, title: 'Tacos', by: 'b' } },
+    { day: '2027-06-08', plans: [{ time: '', title: 'Check out' }], meal: null },
+  ], 'days');
 });
