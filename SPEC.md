@@ -86,7 +86,7 @@ Sub-tabs: Settle up, Expenses, House. (Payments used to be its own sub-tab; it's
   - Balances are in plain wording, never red, so no one feels called out.
 - **History** (bottom of Settle up): payments one household sent another, newest first, with Delete. "+ Record a payment" opens the form; "Mark as paid" adds one automatically. Not counted as trip spending.
 - **Settle up:** settle-up list for everything except the house. Two methods (see math). Pay buttons and "Mark as paid" on each line. A note at the top links to the house balance. Cards per household: paid, share, sent, received, balance.
-- **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
+- **House:** the rental is a special expense (one per trip). A payment plan of 1, 2 or 3 equal installments with due dates. A "Next due" box (turns red when overdue). In the table, amounts not due yet are soft yellow; only overdue ones are red. A table of households × installments where each unpaid amount can be tapped twice to mark it paid. The person who booked it shows as Paid.
 
 ### Trip setup
 Trip name, house name, address, type of trip (see the look), where you're staying, how you're eating dinner and splitting costs by (see below), dates, music (below), house info, households (add, rename, remove only if they have no money entries), and "Open the welcome questionnaire."

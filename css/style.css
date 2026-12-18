@@ -68,7 +68,7 @@ h1,h2,h3{font-family:var(--fh);margin:0;line-height:1.15;text-wrap:balance}
 button.status{border:0;cursor:pointer;font:700 13px var(--fb);min-height:32px;color:var(--ink)}
 .status.late{outline:2px solid var(--pays)}
 .status{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap}
-.status.ok{background:var(--grn)}.status.due{background:var(--ros)}
+.status.ok{background:var(--grn)}.status.due{background:var(--yel)}.status.due.late{background:var(--ros)}
 button.b,a.b{font:600 15px var(--fb);border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--act);color:var(--actInk);text-decoration:none;display:inline-flex;align-items:center}
 button.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 button.small{min-height:36px;padding:6px 12px;font-size:14px}
