@@ -273,8 +273,6 @@ function groupNeeds(){
   if(nights.length)h+=card(`<div class="m" style="margin-bottom:4px">${nights.length} ${plural(nights.length,'dinner')} still ${plural(nights.length,'needs','need')} makers</div>${nights.map(d=>`<div class="row" style="padding:6px 0"><div class="t">${fmtDay(d)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="makeit" data-d="${esc(d)}">${HH("We'll make it","I'll make it")}</button>`}</div></div>`).join('')}`);
   const open=S.items.filter(x=>isShared(x)&&!whoArr(x).length).sort(byCreated);
   if(open.length)h+=card(`<div class="m" style="margin-bottom:4px">${open.length} packing ${plural(open.length,'item')} nobody's bringing yet</div>${open.slice(0,5).map(x=>`<div class="row" style="padding:6px 0"><div class="t">${esc(x.item)}</div><div class="a">${readOnly||!me?'':`<button class="b small" data-act="claim" data-id="${esc(x.id)}">I'll bring it</button>`}</div></div>`).join('')}${open.length>5?`<a href="#packing" data-act="goneeds">See all ${open.length}</a>`:''}`);
-  const noTravel=households().filter(c=>c.id!==me&&!travelOf(c.id).arriveDate);
-  if(noTravel.length&&tripDays().length)h+=card(`<div class="m">Still need to add travel</div><div class="t">${noTravel.map(c=>esc(c.name)).join(', ')}</div>`);
   return h?sec('The group still needs','#packing','Packing list').replace('<a href="#packing">','<a href="#packing" data-act="goneeds">')+h:'';
 }
 
